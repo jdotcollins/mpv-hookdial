@@ -169,5 +169,30 @@ return function(t)
             "param_float: line 12: boom")
         t.eq(errors.format({ kind = "parse", shader = "param_float", message = "boom" }), "param_float: boom")
         t.eq(errors.format({ kind = "parse", message = "boom" }), "unknown shader: boom")
+        t.eq(errors.format({ kind = "compile", line = 3, message = "boom" }), "unknown shader: line 3: boom")
+    end)
+
+    t.test("a fatal-level message is treated like error", function()
+        local c = errors.new({ shader("broken_param") })
+        local events = feed_all(c, {
+            { prefix = "vo/gpu", level = "fatal", text = "Unrecognized PARAM TYPE: 'double'!\n" },
+        })
+        t.eq(#events, 1)
+        t.eq(events[1].shader, "broken_param")
+    end)
+
+    t.test("an unconfirmed gpu-next candidate is emitted by flush with no shader", function()
+        local c = errors.new({ shader("param_float") })
+        local events = c:feed({ prefix = "vo/gpu-next/libplacebo", level = "error",
+            text = "Failed parsing variable data: 1.0\n" })
+        t.eq(events, {})
+        t.eq(c:flush(), { { kind = "parse", shader = nil, source = nil, line = nil,
+            message = "Failed parsing variable data: 1.0" } })
+    end)
+
+    t.test("a compile error is mapped through the fragment section, not the vertex one", function()
+        local c = errors.new({ shader("broken_glsl") })
+        local events = feed_all(c, messages("gpu-next.broken_glsl"))
+        t.eq(events[1].line, 12)
     end)
 end
