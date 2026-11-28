@@ -334,7 +334,9 @@ File (read and written by `main` at `~~/script-opts/hookdial-presets.json`):
 ### 5.5 errors (pure) — task 11, Mistral agent
 
 ```lua
-local c = errors.new(shaders)   -- shaders: { { name, source, text, parse } } currently loaded
+local c = errors.new(shaders, clock)  -- shaders: { { name, source, text, parse } } currently loaded
+                                      -- clock: function returning seconds (main passes mp.get_time);
+                                      -- nil means a clock that always returns 0
 c:set_shaders(shaders)
 c:feed(msg) -> { Event }        -- msg = { prefix, level, text } exactly as mpv's log-message event
 c:flush() -> { Event }          -- close any open dump; main calls it 100 ms after the last message
@@ -375,7 +377,13 @@ Mapping an event to a shader:
   parse errors of the shader that declares `<p>`.
 - An event is emitted when the dump that completes it ends: on the next line that is not a
   dump line, or on `flush()`.
-- The same `(shader, line, message)` within 2 seconds is reported once: with
+- `message` for a compile error is the text after `error: `, with a leading `'' :` (an
+  empty token) removed and runs of spaces collapsed: `input:81: error: '' :  syntax error,
+  unexpected RETURN` → `syntax error, unexpected RETURN`. Other messages are the line as
+  logged, without the trailing newline.
+- `errors.format(event)`: `"<shader>: line <n>: <message>"`; without a line
+  `"<shader>: <message>"`; without a shader `"unknown shader: <message>"`.
+- The same `(shader, line, message)` within 2 seconds of `clock()` is reported once: with
   `--log-file`, vo=gpu printed each parse error twice (at renderer init and again on
   reconfigure).
 
