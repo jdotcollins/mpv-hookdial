@@ -1,0 +1,23 @@
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"Missing variable type!\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"Failed to parse user shader:\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  1] // mpv starts a new block at every //!PARAM in the file, even inside a comment.\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  2] // So the comment above declares a parameter named \"in the file, even inside a comment.\"\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  3] // with no type, and both renderers refuse to load this shader.\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  4] \n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  5] //!HOOK MAIN\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  6] //!BIND HOOKED\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  7] //!DESC hookdial fixture: directive inside a comment\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  8] vec4 hook() {\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[  9]     return HOOKED_tex(HOOKED_pos);\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"[ 10] }\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"  Backtrace:\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #0  0x7ff6305c4ce2 in mpv_render_context_get_info+0x18b9b2 (C:\\mpv\\mpv.exe+0x1254ce2) (0x141254ce2)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #1  0x7ff63044ed3d in mpv_render_context_get_info+0x15a0d (C:\\mpv\\mpv.exe+0x10ded3d) (0x1410ded3d)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #2  0x7ff630450441 in mpv_render_context_get_info+0x17111 (C:\\mpv\\mpv.exe+0x10e0441) (0x1410e0441)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #3  0x7ff63044a57f in mpv_render_context_get_info+0x1124f (C:\\mpv\\mpv.exe+0x10da57f) (0x1410da57f)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #4  0x7ff630434243 in mpv_stream_cb_add_ro+0x9fd63 (C:\\mpv\\mpv.exe+0x10c4243) (0x1410c4243)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #5  0x7ff63036f0b6 (C:\\mpv\\mpv.exe+0xfff0b6) (0x140fff0b6)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #6  0x7ff6304356a5 in mpv_stream_cb_add_ro+0xa11c5 (C:\\mpv\\mpv.exe+0x10c56a5) (0x1410c56a5)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #7  0x7ffa9deccd2f in wcsrchr+0x14f (C:\\WINDOWS\\System32\\ucrtbase.dll+0x2cd2f) (0x18002cd2f)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #8  0x7ffa9f90dda6 in BaseThreadInitThunk+0x16 (C:\\WINDOWS\\System32\\KERNEL32.DLL+0x2dda6) (0x18002dda6)\n"}
+{"level":"error","prefix":"vo/gpu-next/libplacebo","text":"    #9  0x7ffaa08d9c5b in RtlUserThreadStart+0x2b (C:\\WINDOWS\\SYSTEM32\\ntdll.dll+0xc9c5b) (0x1800c9c5b)\n"}

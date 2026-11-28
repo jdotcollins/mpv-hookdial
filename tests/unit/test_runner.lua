@@ -1,0 +1,43 @@
+-- Tests for the runner's own helpers, so later failures can be trusted.
+return function(t)
+    t.test("eq passes on deeply equal tables", function()
+        t.eq({ 1, { a = "x", b = { true } } }, { 1, { a = "x", b = { true } } })
+    end)
+
+    t.test("eq reports the path of the first difference", function()
+        local msg = t.raises(function()
+            t.eq({ a = { b = 1 } }, { a = { b = 2 } })
+        end)
+        t.ok(msg:find("value.a.b: expected 2, got 1", 1, true), msg)
+    end)
+
+    t.test("eq notices extra keys", function()
+        local msg = t.raises(function()
+            t.eq({ a = 1, extra = true }, { a = 1 })
+        end)
+        t.ok(msg:find("value.extra", 1, true), msg)
+    end)
+
+    t.test("near accepts values within epsilon only", function()
+        t.near(0.1 + 0.2, 0.3, 1e-12)
+        t.raises(function()
+            t.near(0.31, 0.3, 1e-3)
+        end, "within")
+    end)
+
+    t.test("raises checks the message pattern", function()
+        t.raises(function()
+            error("boom 42")
+        end, "boom %d+")
+        t.raises(function()
+            t.raises(function() end)
+        end, "expected an error")
+    end)
+
+    t.test("fixtures load as raw bytes", function()
+        local crlf = t.fixture("shaders/param_float_crlf.glsl")
+        t.ok(crlf:find("\r\n", 1, true), "CRLF fixture must keep its line endings")
+        local lf = t.fixture("shaders/param_float.glsl")
+        t.ok(not lf:find("\r", 1, true), "LF fixture must not contain CR")
+    end)
+end
