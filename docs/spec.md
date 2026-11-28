@@ -1,0 +1,561 @@
+# hookdial v0.1 specification
+
+Status: draft for review, 2026-11-28. This document fixes the behaviour of v0.1 and the
+interface of every module, so modules can be built and reviewed independently. Where a rule
+here and an implementation disagree, the implementation is wrong, or this document gets a
+reviewed change first.
+
+`tests/fixtures/expected.lua` is part of this spec: it holds the exact `params.parse()`
+output for every fixture shader and whether each one loads on `vo=gpu` and `vo=gpu-next`.
+
+## 1. What v0.1 does
+
+hookdial is an mpv user script. For every shader in `glsl-shaders` it shows an on-screen
+list of sliders, one per tunable value, and applies changes live. It also reloads a shader
+when its file changes on disk.
+
+- `//!PARAM` values (float, int, uint, DEFINE, ENUM; DYNAMIC and CONSTANT qualifiers) are
+  written to `glsl-shader-opts`, scoped `<shader name>/<param>`. No file is touched.
+- Shaders without `//!PARAM` get sliders for their numeric `#define` lines. A change writes a
+  modified copy of the shader and swaps the copy into `glsl-shaders`. The original file is
+  never written.
+- Hot reload: when switched on, edited shader files are copied and swapped in the same way.
+- Presets: save and load the values of one shader by name.
+- Errors: when a shader fails to parse or compile, the menu shows the shader name, the line in
+  the user's file and the first line of the message.
+- Keyboard only. No mouse, no uosc, no A/B toggle, no config export (all v0.2).
+
+## 2. mpv behaviour this design relies on
+
+All verified on mpv v0.42.0-38 + libplacebo 7.391, both renderers, by live probe and by
+reading mpv at commit 50cc5c9d. Re-checked before every release by the integration suite.
+
+| Fact | Evidence |
+|---|---|
+| `glsl-shader-opts` applies on the next frame, no reload, on both renderers. | Probe T2, T3 |
+| Scoping `name/param=value`: name is the file's basename with only the last extension removed (`mp_strip_ext`). Case-sensitive. | `update_user_shader_opts` (gpu/video.c), `update_hook_opts` (gpu_next/video.c), `split_ext` (misc/path_utils.c) |
+| Entries apply in list order and the last matching entry wins; scoped and unscoped entries are treated alike. | Same functions: one loop over all entries, each overwriting |
+| Identical keys never coexist in `glsl-shader-opts`: setting `a/x=1,b/y=2,a/x=3` reads back as `b/y=2,a/x=3` (the later entry replaces the earlier and moves to the end). | `parse_keyvalue_list`, options/m_option.c:1866-1873; checked live by the reviewer |
+| An ENUM value may be given by name or by index. Out-of-range values are rejected with an error, not clamped. | `resolve_shader_enum_name`, `parse_shader_param_value`; gpu-next matches `hp->names` |
+| mpv caches shader text by path string until the renderer is destroyed. Same path = old text, even after remove + re-add. | Probe T5, T6; `load_cached_file`, `load_hook` |
+| A new path string is re-read. A copy with the same basename and a different last extension (`name.hd4242x9`) is re-read and still matches `name/param`. | Probe T7–T11 |
+| Text before the first `//!` is skipped. A body (hook code, or text after a PARAM default) ends at the next `//!` anywhere, also mid-line inside a `//` comment, and that `//!` starts the next block. In a run of header lines each line must start with `//!` and is one whole directive, so `//!DESC see //!HOOK` is fine. | user_shaders.c:662 (skip), :513 and :180 (`bstr_split_tok`), :400-403 (headers); `broken_inline_directive` fails and `mixed` loads on both |
+| Text between a PARAM default and the next `//!` is ignored by vo=gpu but parsed as part of the value by libplacebo, which then rejects the shader. | `param_trailing_text` fixture: loads on gpu, fails on gpu-next ("Failed parsing variable data") |
+| vo=gpu accepts only `float`, `int`, `DEFINE` and `ENUM`; `CONSTANT`, `DYNAMIC` and `uint` make the whole shader fail. | `parse_param` in gpu/user_shaders.c; `param_constant`, `param_dynamic`, `param_uint` fixtures |
+| Names mpv fills in itself: PTS, chroma_offset_x, chroma_offset_y, min_luma, max_luma, max_cll, max_fall, scene_max_r, scene_max_g, scene_max_b, scene_avg, max_pq_y, avg_pq_y. | `gpu_get_auto_param` (gpu/utils.c) |
+| Compile errors arrive at level `error` as `input:N: error: ...`, followed by a dump of the generated source as `[ N] text` lines that includes the user's code verbatim. Parse errors on gpu-next arrive as a message, then `Failed to parse user shader:` and a dump of the user's file; on vo=gpu as one line with no file name. | `tests/fixtures/logs/*.jsonl` |
+
+## 3. Package layout
+
+```
+hookdial/            the script folder users copy to ~~/scripts/ (mpv loads main.lua)
+  main.lua           wiring: options, bindings, observers, timers; the only controller
+  params.lua         pure: parse shader text; rewrite #define values
+  opts.lua           pure: shader names, glsl-shader-opts keys and strings
+  model.lua          pure: shaders, values, stepping, rows for the UI
+  presets.lua        pure: preset store and fitting presets to a shader
+  errors.lua         pure: turn mpv log messages into error events
+  reload.lua         mpv: shader copies, glsl-shaders swaps, file polling
+  ui_osd.lua         mpv: the built-in ASS overlay (its render function is pure)
+tests/
+  runner.lua         unit test runner, runs inside mpv (vo=null)
+  unit/test_*.lua    unit tests, one file per module
+  fixtures/          shaders, expected.lua, captured logs
+  tools/             fixture_check.lua (real renderer, local only)
+docs/spec.md         this file
+```
+
+"Pure" means the module never touches `mp`, `mp.utils`, `io` or `os`, and keeps no global
+state. It takes strings and tables and returns strings and tables. Every pure module must be
+fully testable under `tests/runner.lua` with `vo=null`.
+
+The script name is `hookdial` (from the folder name). So the options file is
+`script-opts/hookdial.conf`, bindings are `script-binding hookdial/<name>`, and messages go
+to `script-message-to hookdial <name>`.
+
+## 4. Data flow
+
+```
+glsl-shaders ──read files──> params.parse ──> model ──rows──> ui_osd ──actions──> main
+                                                ^                                   │
+glsl-shader-opts (user's) ──opts.parse_list─────┘                                   │
+                                                                                    v
+             model change ──> opts.build ──> set glsl-shader-opts      (//!PARAM values)
+                         └──> params.rewrite_defines ──> reload.copy + reload.swap   (#defines)
+file edited ──reload poll──> reload.copy + reload.swap ──> model:reload_shader
+mpv log ──errors:feed──> event ──> model:set_status ──> rows
+```
+
+`main.lua` is the only module that calls side-effecting functions of other modules. Modules
+do not require each other, except that `model` may require `params` and `opts`.
+
+## 5. Module interfaces
+
+Types used below:
+
+- `Param`: one entry of `parse().params`, shape as in `expected.lua`.
+- `Define`: one entry of `parse().defines`.
+- `Entry`: `{ key = "name/param", value = "0.5" }`, one item of `glsl-shader-opts`.
+- `Values`: `{ params = { [name] = number|string }, defines = { [name] = number } }`. ENUM
+  params are stored by name (string); everything else as a number.
+
+### 5.1 params (pure) — task 8, Claude
+
+```lua
+params.AUTO_NAMES                       -- set: { PTS = true, chroma_offset_x = true, ... }
+params.parse(text) -> Result            -- never raises; problems go into Result.errors
+params.rewrite_defines(text, values) -> text
+params.format_number(value, is_int) -> string
+```
+
+`parse` rules:
+
+1. Strip a leading UTF-8 BOM. Lines end at `\n`; a trailing `\r` is removed from each line.
+   Line numbers are 1-based in the original file. "Starts with" below means after leading
+   whitespace is trimmed.
+2. Block structure, as in mpv (section 2): text before the first `//!` in the file is
+   ignored. From there the file is a sequence of blocks. A block is a run of header lines
+   (lines that start with `//!`; each whole line is one directive) followed by a body. A body
+   ends at the next `//!` anywhere in the text, even mid-line; the text from that `//!` to
+   the end of its line is the first header line of the next block.
+3. A PARAM block starts with the header `//!PARAM <name>` (name = the rest of the line,
+   trimmed) and takes the headers that follow: `DESC <text>`, `TYPE <type>`, `MINIMUM <n>`,
+   `MAXIMUM <n>`. Any other header in the block is `unknown_directive`. In the body, blank
+   lines are skipped and the first other line is the default value. For an ENUM, every
+   non-blank line up to the next line that starts with `//!` is an enum name. For other
+   types, any non-blank text after the default and before the next `//!` is
+   `trailing_text`.
+4. `TYPE` grammar: `[ENUM] (DEFINE | [DYNAMIC | CONSTANT] (float | int | uint))`. Result
+   `type` is `"float"`, `"int"`, `"uint"` or `"define"`; `qualifier` is `"dynamic"`,
+   `"constant"` or nil. ENUM with anything but `int` or `DEFINE` is `enum_type`. An unknown
+   type is `bad_type`. A body line reached before any TYPE is `missing_type`.
+5. Values: float parses as a decimal number; int, uint and define must be integers (`1.5` is
+   `bad_value`, as in mpv). Bounds must parse (`bad_bound`). A default outside its bounds is
+   `bad_value`. uint without MINIMUM reports `min = 0`. ENUM: `default = 0`, `min = 0`,
+   `max = #enum - 1`; MINIMUM and MAXIMUM are not reported (avoid them in ENUM params:
+   vo=gpu keeps a given MINIMUM and then rejects lower indexes).
+6. A second PARAM with an existing name is `duplicate` and is dropped.
+7. Names in `AUTO_NAMES` go to `auto` (declaration order), not `params`.
+8. A PARAM block that reaches the end of the file without a default (or, for ENUM, without
+   a name) is `missing_value`.
+9. Errors are `{ kind, line, message }`. `line` per kind: `bad_type`, `enum_type` → the
+   TYPE line; `bad_bound` → the MINIMUM or MAXIMUM line; `unknown_directive` → that header
+   line; `bad_value` → the value line; `trailing_text` → the first non-blank line after the
+   default; `missing_type`, `missing_value`, `duplicate` → the `//!PARAM` line. `message` is
+   free text for people; tests compare only `kind` and `line`.
+10. After an error the param is dropped and parsing resumes at the next line that starts with
+    `//!PARAM`, `//!HOOK`, `//!TEXTURE` or `//!BUFFER`, so every error in the file is
+    reported (mpv stops at the first). Exception: `trailing_text` keeps the param, because
+    vo=gpu loads that shader; the model treats `trailing_text` as an error only on
+    gpu-next.
+11. `requires_gpu_next` is true if any param has a qualifier or type `uint`.
+
+`#define` rules (collected for every shader; the model decides whether to show them):
+
+1. Only lines inside the body of a HOOK block count; mpv discards text before the first
+   header and after a PARAM default, so a slider there would do nothing. A line matching
+   `^%s*#%s*define%s+NAME` where NAME is `[A-Za-z_][A-Za-z0-9_]*`.
+2. NAME directly followed by `(` → skipped, reason `macro`.
+3. The rest of the line is split at the first `//`: the text after it, trimmed, is `desc`
+   (nil if empty); the text before it, trimmed, is the value.
+4. The value must be a plain decimal number, otherwise reason `expression`. In regex
+   notation: `[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?`. Lua patterns have no alternation, so
+   implement it as: split off an optional exponent with `^(.-)([eE][+-]?%d+)$`, then accept
+   the mantissa if it matches `^[+-]?%d+%.?%d*$` or `^[+-]?%.%d+$`. `is_int` is true when
+   there is no `.` and no exponent.
+5. NAME in this list (case-insensitive) → reason `constant`: PI, M_PI, TAU, TWO_PI,
+   HALF_PI, E, EPS, EPSILON, FLT_EPSILON, FLT_MAX, FLT_MIN, INF, INFINITY, NAN.
+6. The same NAME on several lines with the same numeric value → one Define with all line
+   numbers in `lines`. Different values, or a number on one line and an expression on
+   another → reason `conflict` (reported once, at the first line).
+7. Bounds from `desc`: `[lo, hi]` gives min and max; `[>lo]` gives min with
+   `min_exclusive = true`; `[>=lo]` gives min; `[<hi]` gives max with
+   `max_exclusive = true`; `[<=hi]` gives max. Anything else: no bounds.
+8. `skipped_defines` entries are `{ name, reason, line }`, in file order.
+
+`rewrite_defines(text, values)`: for each name in `values` that `parse(text)` lists as a
+Define, replace the value on every line in `lines`, keeping everything else on the line
+(spacing, comment) and the file's line endings. Unknown names are ignored.
+
+`format_number(v, is_int)`: int → `string.format("%d", v)` after rounding. Float → `%.6g`;
+if the result contains neither `.` nor `e`, append `.0` (GLSL needs a float literal; `1`
+would be an int and can fail to compile).
+
+### 5.2 opts (pure) — task 8, Claude
+
+```lua
+opts.shader_name(path) -> string            -- basename, last extension removed, mpv's rule
+opts.key(shader_name, param_name) -> string -- "name/param"
+opts.format_value(param, value) -> string   -- ENUM: the name; int/uint/define: "%d"; float: "%.9g"
+opts.parse_list(str) -> { Entry }           -- from mp.get_property("glsl-shader-opts")
+opts.normalize(entries) -> { Entry }        -- mpv's rule: a repeated key replaces the earlier one and moves to the end
+opts.build(baseline, ours) -> string        -- for mp.set_property("glsl-shader-opts", ...)
+opts.effective(baseline, shader_name, param_name) -> string|nil
+opts.same(a, b) -> bool                     -- entry lists equal after normalize
+```
+
+- `shader_name`: leading dots of the basename are skipped before looking for the last dot;
+  a name with no extension, or ending in a dot, is returned unchanged. Both `/` and `\`
+  separate directories (mpv treats `\` as a separator only on Windows; a Linux file name
+  containing `\` is not supported).
+- Floats use `%.9g` so a value clamped to a bound never prints above that bound (mpv
+  rejects out-of-range values instead of clamping).
+- `build` returns `normalize(baseline .. ours)` joined as `k=v,k=v`: the user's own entries
+  in their order, then ours. Because mpv's last match wins, our scoped values override the
+  user's while the menu has changed them. The string form is used, not the native map,
+  because a Lua table has no order.
+- `effective` returns the value mpv would use from the baseline alone: the last entry whose
+  key is `name/param` or bare `param`.
+
+The baseline is the user's own `glsl-shader-opts`, kept in hookdial's memory. `main` reads
+it at startup. Because identical keys collapse, mpv's property may not show a user entry
+while hookdial overrides the same key; the copy in memory is what lets a reset bring the
+user's value back. When the property changes, `main` compares `parse_list(new)` with the
+list it last wrote using `opts.same`; if they differ, someone else changed it, and the new
+baseline is the new list minus every entry whose key hookdial currently owns.
+
+### 5.3 model (pure) — task 8, Claude
+
+```lua
+local m = model.new(config)        -- config: { defines = "auto"|"always"|"never", vo = "gpu"|"gpu-next" }
+m:load(shaders, baseline)          -- shaders: { { path, source, text } }, baseline: { Entry }
+m:reload_shader(i, text)           -- after hot reload; keeps values whose name and type still exist
+m:rows() -> { Row }
+m:step(id, direction, size) -> Change|nil     -- id = Row.id; direction -1|1; size "fine"|"normal"|"coarse"
+m:set(id, value) -> Change|nil                -- typed value (number, or enum name)
+m:reset(id) -> Change|nil                     -- a param row resets one value, a shader row all of them
+m:values(i) -> Values                         -- current values of shader i (for presets)
+m:apply(i, values) -> Change|nil              -- values already fitted by presets.fit
+m:schema(i) -> { params = { [name] = Param }, defines = { [name] = Define } }
+m:opts_entries() -> { Entry }                 -- every //!PARAM value that differs from its default
+m:define_values(i) -> { [name] = number }|nil -- nil when shader i has no changed #define
+m:set_status(i, status, message)              -- status nil | "failed" | "reloading"
+model.next_selectable(rows, from, delta) -> index
+```
+
+`path` is the string in `glsl-shaders` (it may be a hookdial copy), `source` is the real file
+(see `reload.source_of`), `text` is its content or nil when it can't be read.
+
+`Change = { opts = bool, rewrite = shader index|nil, recompile = bool }`. `opts` means
+`glsl-shader-opts` must be rebuilt; `rewrite` means that shader needs a new copy made with
+`params.rewrite_defines`; `recompile` means the change makes mpv recompile (CONSTANT and
+DEFINE params, all #defines), so `main` debounces it by `recompile_delay`.
+
+`Row`, the contract every UI adapter renders:
+
+```lua
+{
+  id = "1/p/gain",            -- stable across rows() calls: "<i>" shader, "<i>/p/<name>", "<i>/d/<name>", "<i>/m/<n>"
+  kind = "shader" | "param" | "define" | "message",
+  shader = 1,                 -- index into the loaded shader list
+  name = "gain",              -- param or define name; nil for shader and message rows
+  label = "gain",             -- what to display; shader rows: the shader name
+  value_text = "1.00",        -- nil for shader and message rows
+  fraction = 0.5,             -- 0..1 position for a bar; nil when unbounded or not a value
+  desc = "Output gain",       -- may be nil
+  changed = false,            -- value differs from the default
+  pending = false,            -- a debounced change is waiting to be applied
+  status = nil,               -- nil | "failed" | "unsupported" | "reloading" | "ambiguous"
+  message = nil,              -- text for status and message rows
+  selectable = true,
+}
+```
+
+Rows come in shader order: a shader row, then its param rows (declaration order), then its
+define rows. Defines are shown when `config.defines` is `"always"`, or `"auto"` and the
+shader has no params. A shader with parse errors, or one that needs gpu-next while `vo` is
+`gpu` (status `"unsupported"`), shows a message row instead of value rows. Two loaded
+shaders with the same name get status `"ambiguous"` (their sliders would change both). A
+shader whose `text` is nil shows a message row "cannot read <source>".
+
+The "default" of a param, for `changed` and `reset`, is `opts.effective(baseline, ...)` when
+the user's own `glsl-shader-opts` sets it, else the shader's declared default.
+
+Stepping:
+
+- Float with both bounds: normal step (max − min) / 100; fine = normal / 10; coarse = normal × 10.
+- Float with one or no bound: base = 10^(floor(log10(|default|)) − 1), or 0.01 when the
+  default is 0; normal = base, fine = base / 10, coarse = base × 10.
+- int, uint, define, int #define: normal and fine 1; coarse max(1, round((max − min) / 10))
+  with both bounds, else 10.
+- ENUM: one name per step, any size.
+- `decimals = min(6, max(0, -floor(log10(fine))))` (fine 0.0062832 → 3, fine 0.01 → 2,
+  fine 1 → 0).
+- After a step, round to `decimals` places (avoids 0.30000000000000004), then clamp to the
+  bounds. With `min_exclusive` the lowest value is min + fine; with `max_exclusive` the
+  highest is max − fine.
+- `value_text`: floats with `decimals` places, ints as integers, ENUMs as their name.
+  `fraction` is (value − min) / (max − min), or ENUM index / (#enum − 1); it is nil when
+  either bound is missing, when max = min, or for a one-name ENUM.
+- `vo = "gpu"` ignores `trailing_text` errors (vo=gpu loads those shaders); on gpu-next they
+  make the shader fail like any other parse error.
+
+### 5.4 presets (pure) — task 9, Mistral agent
+
+```lua
+presets.new() -> Store
+presets.from_table(tbl) -> Store, { warning }    -- from utils.parse_json output; never raises
+presets.to_table(store) -> tbl                   -- ready for utils.format_json
+presets.names(store, shader_name) -> { name }    -- sorted, case-insensitive
+presets.get(store, shader_name, name) -> Values|nil   -- a deep copy
+presets.put(store, shader_name, name, values)    -- raises on an invalid name
+presets.remove(store, shader_name, name) -> bool
+presets.fit(values, schema) -> Values, { skipped }
+```
+
+File (read and written by `main` at `~~/script-opts/hookdial-presets.json`):
+
+```json
+{ "version": 1,
+  "presets": { "param_float": { "dim": { "params": { "gain": "0.6" }, "defines": [] } } } }
+```
+
+- Keyed by shader name, so presets follow a shader that moves folders. Shader and preset
+  names are case-sensitive keys; `names` sorts them case-insensitively, ties by byte order.
+- Preset names are trimmed and must be 1–64 bytes. `put` raises `"invalid preset name"`
+  otherwise. `put` on an existing name overwrites it.
+- Numbers are written as strings formatted `%.9g`, because mpv's `utils.format_json` prints
+  floats with `%f` and would turn 1e-7 into `0.000000`. ENUM values are written as their
+  name. `from_table` accepts a number or a numeric string for numbers.
+- mpv's `format_json` writes an empty table as `[]`; `from_table` treats an empty array as
+  an empty map wherever a map is expected.
+- `from_table`: a non-table input gives an empty store with no warning (first run). A table
+  whose `version` is not 1, including a missing `version`, gives an empty store and the
+  warning `"unsupported presets version <v>"`. Malformed shader or preset entries are
+  dropped with one warning each. `from_table` does not know the shaders, so it keeps any
+  string or number value; `fit` checks them.
+- `fit(values, schema)` (schema as from `model:schema(i)`): drops names the shader no longer
+  has (`reason = "unknown"`); drops values that are not numbers for numeric params, and
+  ENUM names not in the list (`"bad_value"`); converts an integer given for an ENUM to its
+  name when in range; rounds integer types; clamps numbers to the bounds, and a value that
+  lands on an exclusive bound is `"bad_value"`. `skipped` entries are
+  `{ kind = "param"|"define", name, reason }`.
+
+### 5.5 errors (pure) — task 11, Mistral agent
+
+```lua
+local c = errors.new(shaders)   -- shaders: { { name, source, text, parse } } currently loaded
+c:set_shaders(shaders)
+c:feed(msg) -> { Event }        -- msg = { prefix, level, text } exactly as mpv's log-message event
+c:flush() -> { Event }          -- close any open dump; main calls it 100 ms after the last message
+errors.format(event) -> string  -- "param_float: line 12: syntax error, unexpected RETURN, ..."
+```
+
+`Event = { kind = "compile"|"parse", shader = name|nil, source = path|nil, line = n|nil, message }`.
+`parse` in each shader entry is its `params.parse()` result.
+
+Only messages at level `error` or `fatal` are looked at. Each line is classified by its
+exact prefix and text, in this order; anything not listed is dropped. Line texts below are
+shown without the trailing newline, which `feed` must strip.
+
+| Prefix | Line | Meaning |
+|---|---|---|
+| any `vo/...` | `[ N] text` (regex `^%[%s*(%d+)%]%s?(.*)$`) | a dump line; belongs to the open dump |
+| any `vo/...` | `Backtrace:`, `#<n> 0x...`, blank, `shaderc output:`, `Failed creating render pass for dispatch`, `Failed executing hook, disabling` | noise, dropped (the last two follow a gpu-next compile error) |
+| `vo/gpu-next/libplacebo`, or `vo/gpu/<backend>` (`d3d11`, `vulkan`, `opengl`, …) | `input:N: error: <msg>` | starts a compile error |
+| same | `shaderc compile status ...`, `GLSL source:`, `vertex shader source:`, `fragment shader source:`, `compute shader source:` | structure of the compile error's dump; the section headers name the dump section that follows |
+| `vo/gpu-next/libplacebo` | `Failed to parse user shader:` | ends a gpu-next parse error; a dump of the user's file follows |
+| `vo/gpu-next/libplacebo` | any other line | a candidate message for a gpu-next parse error; the first candidate since the last event is kept (`Failed parsing variable data: 1.0` is followed by a continuation line, `#define not_in_any_pass 2.0`, which is just another candidate) |
+| exactly `vo/gpu` | the message formats of user_shaders.c: `Unrecognized PARAM TYPE: '...'!`, `Missing type for param '...'`, `Unrecognized command '...'!`, `Error while parsing PARAM ...!`, `ENUM parameter '...' ...`, `Missing initial parameter value!`, `Expected PARAM header!`, `Shader defines too many parameters!`, `Value of ... for option '<p>' out of range [...]`, `Invalid value for option '<p>': '...'` | a vo=gpu parse error, complete in one line |
+
+Mapping an event to a shader:
+
+- Compile error: take line N of the dump (on gpu-next from the `fragment shader source:`
+  section, or `compute shader source:` for a compute pass; on vo=gpu the `GLSL source:`
+  section), trim trailing space, and find the first shader whose text has a line equal to
+  it (also trimmed). That gives `shader`, `source` and the user's `line`. No match: `shader`
+  and `line` stay nil, the message is kept.
+- gpu-next parse error: the shader whose lines match the dump after
+  `Failed to parse user shader:`. `line` stays nil (libplacebo doesn't say).
+- vo=gpu parse error: no dump and no file name. If the message names a param (`'<p>'`) and
+  exactly one loaded shader declares a param of that name, that shader. Otherwise, if exactly
+  one loaded shader has parse errors or requires gpu-next, that shader. Otherwise nil.
+  `Value of ... out of range` and `Invalid value for option` are also what mpv logs for a bad
+  `glsl-shader-opts` value; hookdial never writes one (it clamps), so these are treated as
+  parse errors of the shader that declares `<p>`.
+- An event is emitted when the dump that completes it ends: on the next line that is not a
+  dump line, or on `flush()`.
+- The same `(shader, line, message)` within 2 seconds is reported once: with
+  `--log-file`, vo=gpu printed each parse error twice (at renderer init and again on
+  reconfigure).
+
+Tests: feeding each `tests/fixtures/logs/<vo>.<fixture>.jsonl`, with that fixture as the only
+loaded shader, then calling `flush()`, must produce exactly one event naming it; for
+`broken_glsl` the line is 12 on both renderers (`expected.lua`, `compile_error_line`).
+
+Only the shaderc format (`input:N:`) is verified (Windows, d3d11, both renderers). OpenGL
+drivers print their own formats (`0:N(c): error`, `0(N) : error`); recognise those best
+effort, untested until someone sends a log. The compute-pass dump header is unverified.
+
+`main` subscribes with `mp.enable_messages("warn")` and the `log-message` event.
+
+### 5.6 reload (mpv) — task 8, Claude
+
+```lua
+local r = reload.new({ mp = mp, utils = utils, dir = path, session = pid })
+r:copy(source, text) -> path        -- writes <dir>/<basename without ext>.hd<session>x<gen>
+r:swap(index, path)                 -- replaces entry index of glsl-shaders with path
+r:source_of(path) -> path           -- the real file behind a hookdial copy; identity otherwise
+r:is_ours(path) -> bool
+r:watch(sources, on_change)         -- poll every poll_interval; on_change(i, text)
+r:unwatch()
+r:cleanup()                         -- delete this session's copies, and others older than 24 h
+```
+
+- Copies keep the shader's name: `param_float.glsl` becomes `<dir>/param_float.hd4242x7`
+  (`4242` = mpv's pid, `7` = generation). mpv's scoping strips the last extension, so
+  `param_float/gain` still applies (probe T9–T11).
+- `dir` is the system temp folder (`TEMP`, `TMP` or `TMPDIR`, else `/tmp`), used flat, so no
+  directory is created (mpv's Lua API has no mkdir). Option `copy_dir` overrides it with an
+  existing folder. `cleanup` deletes only files matching `%.hd%d+x%d+$`.
+- The copy keeps every other byte of the shader, so line numbers in errors still match the
+  user's file.
+- `swap` sets the whole list with `mp.set_property_native("glsl-shaders", list)` and
+  records it, so `main` can ignore the property change it caused.
+- Polling: compare `utils.file_info(source)` `mtime` and `size` with the last seen pair. On
+  a change, wait for one more poll with the same pair (editors write in steps), then read
+  the file; if the text equals the text last loaded, do nothing. A missing file (mid atomic
+  save) is skipped for that poll.
+- Limitations, documented in the README: two saves within one second with the same size
+  are missed; mpv keeps every generation's text in memory until the renderer is destroyed
+  (a few KB per reload); user keybindings that toggle a shader by its original path stop
+  matching once hookdial has swapped in a copy.
+
+### 5.7 UI adapter contract and ui_osd — task 10, Mistral agent
+
+Every adapter (ui_osd now, ui_uosc in v0.2) has the same interface:
+
+```lua
+local ui = adapter.new({ mp = mp, options = opts, on_action = function(action) end })
+ui:open(view)
+ui:update(view)       -- full view; adapters may diff internally
+ui:close()
+ui:is_open() -> bool
+```
+
+`view = { title = "hookdial", rows = { Row }, selected = index, footer = "string" }`.
+
+Actions sent to `on_action`:
+
+```lua
+{ type = "move", delta = 1 }      -- -1/1 arrows, ±max_rows PgUp/PgDn, ±math.huge Home/End
+{ type = "adjust", direction = 1, size = "normal" }   -- Left/Right; Shift = coarse; Ctrl = fine
+{ type = "reset" }                -- r
+{ type = "reset_shader" }         -- R
+{ type = "enter_value" }          -- Enter: main asks for an exact value with mp.input.get
+{ type = "preset_save" }          -- s
+{ type = "preset_load" }          -- l
+{ type = "toggle_watch" }         -- w
+{ type = "close" }                -- Esc
+```
+
+The adapter owns input while open: it adds these as forced key bindings on open and
+removes all of them on close. Only the arrow keys, PgUp and PgDn repeat when held.
+
+- The adapter never changes state itself. Esc only sends `close`; `main` then calls
+  `ui:close()`. Selection is owned by `main`, which moves it with `model.next_selectable`
+  and calls `update`.
+- Exact values and presets go through mpv's console, not the adapter: for `enter_value`,
+  `preset_save` and `preset_load`, `main` calls `ui:close()`, asks with `mp.input.get`
+  (a value or a preset name) or `mp.input.select` (pick a preset), applies the result, and
+  calls `ui:open(view)` again when the console closes, whether it was submitted or
+  cancelled.
+
+ui_osd specifics:
+
+```lua
+ui_osd.render(view, layout) -> string      -- pure: the ASS text; layout = { width, height, font_size, max_rows, first }
+ui_osd.window(count, selected, max_rows, first) -> first, last   -- pure: visible row range
+```
+
+- Scrolling: `window` keeps the previous `first` (nil on open) unless the selection falls
+  outside `first .. first + max_rows - 1`; then it scrolls by the smallest amount that brings
+  the selection back in. On open, the selection is placed as close to the top as the list
+  allows. The adapter stores the returned `first` and passes it to the next call.
+
+- One `mp.create_osd_overlay("ass-events")` overlay, with `res_x`/`res_y` from the
+  `osd-dimensions` property, re-rendered on resize.
+- Panel at the left edge, semi-transparent background, rows scrolled so the selection stays
+  visible. Param and define rows: label, a bar showing `fraction` (no bar when nil), value
+  text. Changed values in an accent colour, pending values dimmed, status rows in a warning
+  colour. A footer with the key hints and `view.footer`.
+- All text passes through an ASS escape (`\`, `{`, `}`, and newlines).
+
+### 5.8 main — task 8, Claude
+
+Bindings (remappable in input.conf):
+
+| Binding | Default key | Does |
+|---|---|---|
+| `hookdial/toggle` | `Alt+h` | open or close the menu |
+| `hookdial/watch` | none | switch hot reload on or off |
+| `hookdial/reload` | none | reload all shaders now |
+
+`Alt+h` is unbound in mpv's default input.conf and built-in scripts (checked at 50cc5c9d).
+
+Script messages: `toggle`, `open`, `close`, `reload`, `watch on|off|toggle`. The full
+documented API for other scripts is v1.0 (task 20).
+
+Options (`script-opts/hookdial.conf`):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `watch` | `no` | start with hot reload on |
+| `poll_interval` | `0.5` | seconds between file checks |
+| `recompile_delay` | `0.15` | debounce for changes that recompile |
+| `defines` | `auto` | `auto`, `always` or `never` show #define sliders |
+| `copy_dir` | (empty) | existing folder for shader copies; empty = system temp |
+| `font_size` | `22` | overlay font size at 720p |
+| `max_rows` | `18` | rows visible before scrolling |
+
+Behaviour:
+
+- The menu reads shader files when it opens and when `glsl-shaders` changes from outside;
+  nothing is read while the menu is closed and hot reload is off.
+- `current-vo` is observed; a change rebuilds the model with the new `vo`.
+- After any opts change, `glsl-shader-opts` is set once to
+  `opts.build(baseline, m:opts_entries())`.
+- Debounced changes are coalesced per shader: the last value wins.
+- Presets file writes: write `<file>.tmp`, remove the old file, rename (Windows can't rename
+  over an existing file).
+- On `shutdown`: `r:cleanup()`. hookdial does not put original paths back into
+  `glsl-shaders`, because mpv would serve their cached old text.
+
+## 6. Files hookdial writes
+
+| File | When |
+|---|---|
+| `<temp>/<name>.hd<pid>x<gen>` | each #define change and each hot reload; deleted on exit |
+| `~~/script-opts/hookdial-presets.json` | on preset save or delete |
+
+It never writes the user's shader files or mpv.conf.
+
+## 7. Testing
+
+- Unit tests: `tests/run.ps1` or `tests/run.sh` (both run mpv with `vo=null`, and first check
+  that a failing test exits 1). One `tests/unit/test_<module>.lua` per module.
+- Pure modules' tests use the fixtures through `t.fixture()`; params tests compare
+  `params.parse()` with `expected.lua` for every fixture (errors compared by `kind` and
+  `line`).
+- `tests/tools/fixture_check.lua` re-checks the `loads` column against a real renderer and
+  can re-capture the logs (`fixture_check-write_logs=yes`). Run it on both renderers before
+  a release and after updating mpv.
+- The pixel-probe integration suite (task 12) checks live values, reload and paused redraw
+  on both renderers. It needs a GPU, so it runs locally, not in CI.
+
+## 8. Rules for contributors and agents
+
+- Lua 5.1 subset (mpv may be built with Lua 5.1 or LuaJIT): no `goto`, no integer division
+  `//`, no bitwise operators, no `table.unpack` (use `unpack`).
+- Every module is `local M = {} ... return M`; no globals. luacheck config is in the repo.
+- Pure modules never require `mp`. Tests must not depend on a GPU.
+- Only touch the files your task names. Open a pull request; never push to `main`.
+- A change to an interface in section 5 updates this document in the same pull request.
+
+## 9. Open questions
+
+- Paused video: does a `glsl-shader-opts` change redraw the frame while paused? Checked in
+  task 12; if not, `main` forces a redraw.
+- Shaders that load on one renderer but not the other: v0.1 shows the error, plus "needs
+  vo=gpu-next" from the model. A hint to switch renderer is a v0.2 idea.
+- OpenGL driver error formats (section 5.5) need real logs from Linux or macOS users.

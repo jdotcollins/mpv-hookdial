@@ -1,0 +1,131 @@
+{"text":"shaderc output:\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"input:81: error: '' :  syntax error, unexpected RETURN, expecting COMMA or SEMICOLON\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"shaderc compile status 'error' (1 errors, 0 warnings)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"vertex shader source:\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  1] #version 450\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  2] layout(std140, binding=1) uniform _e {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  3]     layout(offset=0) vec2 _4;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  4]     layout(offset=8) vec2 _5;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  5]     layout(offset=16) int _7;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  6]     layout(offset=20) float _8;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  7]     layout(offset=24) vec2 _9;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  8]     layout(offset=32) vec2 _a;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  9]     layout(offset=40) vec2 _b;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 10]     layout(offset=48) float _c;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 11] };\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 12] layout(location=0) in vec2 _f;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 13] layout(location=0) out vec2 _3;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 14] layout(location=1) in vec2 _10;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 15] void main() {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 16] _3 = _f;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 17] vec2 va_pos = _10; \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 18] gl_Position = vec4(va_pos, 0.0, 1.0); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 19] }\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"fragment shader source:\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  1] #version 450\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  2] #extension GL_ARB_uniform_buffer_object : enable\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  3] #extension GL_ARB_texture_gather : enable\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  4] #define PRECISE precise \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  5] layout(binding=0) uniform  sampler2D _2;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  6] layout(std140, binding=1) uniform _e {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  7]     layout(offset=0) vec2 _4;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  8]     layout(offset=8) vec2 _5;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  9]     layout(offset=16) int _7;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 10]     layout(offset=20) float _8;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 11]     layout(offset=24) vec2 _9;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 12]     layout(offset=32) vec2 _a;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 13]     layout(offset=40) vec2 _b;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 14]     layout(offset=48) float _c;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 15] };\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 16] layout(location=0) in vec2 _3;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 17] layout(location=0) out vec4 out_color;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 18] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 19] #define MAINPRESUB_raw _2 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 20] #define MAINPRESUB_pos _3 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 21] #define MAINPRESUB_map _3_map \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 22] #define MAINPRESUB_size vec2(textureSize(_2, 0)) \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 23] #define MAINPRESUB_pt _4 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 24] #define MAINPRESUB_off _5 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 25] const float _6 = float(1.0); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 26] #define MAINPRESUB_mul _6 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 27] #define MAINPRESUB_rot mat2(1.0, 0.0, 0.0, 1.0) \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 28] #define MAINPRESUB_tex(pos) (_6 * vec4(textureLod(_2, pos, 0.0))) \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 29] #define MAINPRESUB_texOff(off) (MAINPRESUB_tex(_3 + _4 * vec2(off))) \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 30] #define MAINPRESUB_gather(pos, c) (_6 * vec4(textureGather(_2, pos, c))) \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 31] #define HOOKED_raw MAINPRESUB_raw \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 32] #define HOOKED_pos MAINPRESUB_pos \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 33] #define HOOKED_size MAINPRESUB_size \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 34] #define HOOKED_rot MAINPRESUB_rot \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 35] #define HOOKED_off MAINPRESUB_off \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 36] #define HOOKED_pt MAINPRESUB_pt \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 37] #define HOOKED_map MAINPRESUB_map \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 38] #define HOOKED_mul MAINPRESUB_mul \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 39] #define HOOKED_tex MAINPRESUB_tex \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 40] #define HOOKED_texOff MAINPRESUB_texOff \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 41] #define HOOKED_gather MAINPRESUB_gather \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 42] #define MAIN_raw MAINPRESUB_raw \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 43] #define MAIN_pos MAINPRESUB_pos \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 44] #define MAIN_size MAINPRESUB_size \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 45] #define MAIN_rot MAINPRESUB_rot \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 46] #define MAIN_off MAINPRESUB_off \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 47] #define MAIN_pt MAINPRESUB_pt \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 48] #define MAIN_map MAINPRESUB_map \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 49] #define MAIN_mul MAINPRESUB_mul \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 50] #define MAIN_tex MAINPRESUB_tex \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 51] #define MAIN_texOff MAINPRESUB_texOff \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 52] #define MAIN_gather MAINPRESUB_gather \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 53] #define frame _7 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 54] #define random _8 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 55] #define input_size _9 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 56] #define target_size _a \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 57] #define tex_offset _b \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 58] #define gain _c \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 59] const float _8002 = float(0.39408862590789795); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 60] const float _8003 = float(0.0); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 61] vec4 _8001(vec4 color) {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 62] // pl_shader_linearize \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 63] color.rgb = max(color.rgb, 0.0); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 64] color.rgb = _8002 * pow(color.rgb + vec3(_8003), vec3(2.4)); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 65] return color;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 66] }\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 67] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 68] #define linearize _8001 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 69] const float _4002 = float(2.5375003814697266); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 70] const float _4003 = float(0.0); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 71] vec4 _4001(vec4 color) {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 72] // pl_shader_delinearize \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 73] color.rgb = max(color.rgb, 0.0); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 74] color.rgb = pow(_4002 * color.rgb, vec3(1.0/2.4)) - vec3(_4003); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 75] return color;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 76] }\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 77] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 78] #define delinearize _4001 \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 79] vec4 hook() {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 80]     vec4 c = HOOKED_tex(HOOKED_pos)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 81]     return vec4(c.rgb * gain, c.a);\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 82] }\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 83] vec4 _1() {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 84] vec4 color = hook(); \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 85] return color;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 86] }\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 87] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 88] void main() {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 89] out_color = _1();\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 90] }\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"  Backtrace:\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #0  0x7ff6305834b3 in mpv_render_context_get_info+0x14a183 (C:\\mpv\\mpv.exe+0x12134b3) (0x1412134b3)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #1  0x7ff6312546d3 in sixel_output_set_encode_policy+0x9ed5f3 (C:\\mpv\\mpv.exe+0x1ee46d3) (0x141ee46d3)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #2  0x7ff631251e5a in sixel_output_set_encode_policy+0x9ead7a (C:\\mpv\\mpv.exe+0x1ee1e5a) (0x141ee1e5a)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #3  0x7ff6305cad5d in mpv_render_context_get_info+0x191a2d (C:\\mpv\\mpv.exe+0x125ad5d) (0x14125ad5d)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #4  0x7ff6305b041f in mpv_render_context_get_info+0x1770ef (C:\\mpv\\mpv.exe+0x124041f) (0x14124041f)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #5  0x7ff6305a426f in mpv_render_context_get_info+0x16af3f (C:\\mpv\\mpv.exe+0x123426f) (0x14123426f)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #6  0x7ff63059fc7a in mpv_render_context_get_info+0x16694a (C:\\mpv\\mpv.exe+0x122fc7a) (0x14122fc7a)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #7  0x7ff6305ab53a in mpv_render_context_get_info+0x17220a (C:\\mpv\\mpv.exe+0x123b53a) (0x14123b53a)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #8  0x7ff63044d543 in mpv_render_context_get_info+0x14213 (C:\\mpv\\mpv.exe+0x10dd543) (0x1410dd543)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #9  0x7ff630435aa3 in mpv_stream_cb_add_ro+0xa15c3 (C:\\mpv\\mpv.exe+0x10c5aa3) (0x1410c5aa3)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #10 0x7ffa9deccd2f in wcsrchr+0x14f (C:\\WINDOWS\\System32\\ucrtbase.dll+0x2cd2f) (0x18002cd2f)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #11 0x7ffa9f90dda6 in BaseThreadInitThunk+0x16 (C:\\WINDOWS\\System32\\KERNEL32.DLL+0x2dda6) (0x18002dda6)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #12 0x7ffaa08d9c5b in RtlUserThreadStart+0x2b (C:\\WINDOWS\\SYSTEM32\\ntdll.dll+0xc9c5b) (0x1800c9c5b)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"Failed creating render pass for dispatch\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"Failed executing hook, disabling\n","prefix":"vo/gpu-next/libplacebo","level":"error"}

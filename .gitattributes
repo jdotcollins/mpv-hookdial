@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+# Fixtures are byte-exact test inputs (one deliberately uses CRLF line endings).
+tests/fixtures/shaders/** -text
+tests/fixtures/logs/** -text
