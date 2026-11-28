@@ -230,6 +230,7 @@ m:schema(i) -> { params = { [name] = Param }, defines = { [name] = Define } }
 m:opts_entries() -> { Entry }                 -- every //!PARAM value that differs from its default
 m:define_values(i) -> { [name] = number }|nil -- nil when shader i has no changed #define
 m:set_status(i, status, message)              -- status nil | "failed" | "reloading"
+m:set_pending(id, flag)                       -- marks a row pending while main debounces its recompile
 model.next_selectable(rows, from, delta) -> index
 ```
 
