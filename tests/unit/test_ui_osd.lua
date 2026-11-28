@@ -130,4 +130,216 @@ return function(t)
         t.eq(a, b)
         t.eq(v, view(rows(5), 3))
     end)
+
+    -- Added tests -----------------------------------------------------------------------------
+
+    t.test("window accepts a selection past either end of the list", function()
+        t.eq({ ui.window(30, 0, 10, 1) }, { 1, 10 })
+        t.eq({ ui.window(30, 99, 10, 1) }, { 21, 30 })
+        t.eq({ ui.window(5, 99, 10, 99) }, { 1, 5 })
+    end)
+
+    t.test("window with one row", function()
+        t.eq({ ui.window(1, 1, 18, nil) }, { 1, 1 })
+        t.eq({ ui.window(1, 1, 18, 5) }, { 1, 1 })
+    end)
+
+    t.test("render includes the footer hints and view.footer", function()
+        local v = view(rows(3), 1)
+        v.footer = "watch is on"
+        local out = ui.render(v, with_layout({ first = 1 }))
+        t.ok(out:find("watch is on", 1, true), "view.footer")
+        t.ok(out:find("Esc close", 1, true), "key hints")
+    end)
+
+    t.test("render draws a bar only for rows with a fraction", function()
+        local r = rows(4)
+        r[1].fraction = nil
+        local with_bar = ui.render(view(r, 1), with_layout({ first = 1 }))
+        local _, bars = with_bar:gsub("\\p1", "")
+        t.ok(bars >= 7, "panel plus track and fill per bar row, expected >= 7 drawings, got " .. bars)
+        local r2 = rows(2)
+        for _, row in ipairs(r2) do
+            row.fraction = nil
+        end
+        local no_bars = ui.render(view(r2, 1), with_layout({ first = 1 }))
+        local _, drawings = no_bars:gsub("\\p1", "")
+        t.eq(drawings, 2, "only the panel background and the selected-row highlight, no bars")
+    end)
+
+    -- The adapter, driven through a fake mp table (docs/spec.md section 5.7).
+
+    local function fake_mp(dims)
+        local m = { dims = dims, overlays = {}, bound = {}, unbound = {}, observer = nil }
+        function m.create_osd_overlay(fmt)
+            local o = { format = fmt, data = "", res_x = 0, res_y = 0, updates = 0, removed = false }
+            function o:update()
+                self.updates = self.updates + 1
+            end
+            function o:remove()
+                self.removed = true
+            end
+            m.overlays[#m.overlays + 1] = o
+            return o
+        end
+        function m.get_property_native(prop)
+            if prop == "osd-dimensions" then
+                return m.dims
+            end
+            return nil
+        end
+        function m.observe_property(name, typ, fn)
+            m.observer = { name = name, type = typ, fn = fn }
+        end
+        function m.unobserve_property(fn)
+            m.unobserved = fn
+        end
+        function m.add_forced_key_binding(key, name, fn, flags)
+            m.bound[name] = { key = key, fn = fn, flags = flags }
+        end
+        function m.remove_key_binding(name)
+            m.unbound[name] = true
+            m.bound[name] = nil
+        end
+        return m
+    end
+
+    t.test("adapter opens one overlay with forced bindings and closes without any", function()
+        local mp = fake_mp({ w = 1280, h = 720 })
+        local actions = {}
+        local adapter = ui.new({ mp = mp, options = { font_size = 22, max_rows = 10 },
+            on_action = function(a) actions[#actions + 1] = a end })
+        t.eq(adapter:is_open(), false)
+        adapter:open(view(rows(5), 1))
+        t.eq(adapter:is_open(), true)
+        t.eq(#mp.overlays, 1)
+        t.eq(mp.overlays[1].format, "ass-events")
+        t.eq(mp.overlays[1].res_x, 1280)
+        t.eq(mp.overlays[1].res_y, 720)
+        t.ok(mp.overlays[1].updates >= 1, "open renders")
+        t.ok(mp.overlays[1].data:find("row01", 1, true), "rendered the view")
+        t.eq(mp.bound["hookdial-up"].key, "Up")
+        t.eq(mp.bound["hookdial-up"].flags, { repeatable = true })
+        t.eq(mp.bound["hookdial-down"].key, "Down")
+        t.eq(mp.bound["hookdial-page-up"].flags, { repeatable = true })
+        t.eq(mp.bound["hookdial-left"].flags, { repeatable = true })
+        t.eq(mp.bound["hookdial-home"].flags, { repeatable = false })
+        t.eq(mp.bound["hookdial-coarse-right"].key, "Shift+Right")
+        t.eq(mp.bound["hookdial-fine-left"].key, "Ctrl+Left")
+        t.eq(mp.bound["hookdial-close"].key, "ESC")
+        local names = 0
+        for _ in pairs(mp.bound) do
+            names = names + 1
+        end
+        t.eq(names, 19)
+        adapter:close()
+        t.eq(adapter:is_open(), false)
+        local unbound = 0
+        for _ in pairs(mp.unbound) do
+            unbound = unbound + 1
+        end
+        t.eq(unbound, 19)
+        local left = 0
+        for _ in pairs(mp.bound) do
+            left = left + 1
+        end
+        t.eq(left, 0)
+        t.eq(mp.overlays[1].removed, true)
+        t.eq(mp.unobserved, mp.observer.fn)
+    end)
+
+    t.test("adapter sends the action tables from section 5.7", function()
+        local mp = fake_mp({ w = 1280, h = 720 })
+        local actions = {}
+        local adapter = ui.new({ mp = mp, options = { max_rows = 10 },
+            on_action = function(a) actions[#actions + 1] = a end })
+        adapter:open(view(rows(5), 1))
+        mp.bound["hookdial-up"].fn()
+        mp.bound["hookdial-down"].fn()
+        mp.bound["hookdial-page-up"].fn()
+        mp.bound["hookdial-page-down"].fn()
+        mp.bound["hookdial-home"].fn()
+        mp.bound["hookdial-end"].fn()
+        mp.bound["hookdial-left"].fn()
+        mp.bound["hookdial-right"].fn()
+        mp.bound["hookdial-coarse-left"].fn()
+        mp.bound["hookdial-coarse-right"].fn()
+        mp.bound["hookdial-fine-left"].fn()
+        mp.bound["hookdial-fine-right"].fn()
+        mp.bound["hookdial-reset"].fn()
+        mp.bound["hookdial-reset-shader"].fn()
+        mp.bound["hookdial-enter-value"].fn()
+        mp.bound["hookdial-preset-save"].fn()
+        mp.bound["hookdial-preset-load"].fn()
+        mp.bound["hookdial-toggle-watch"].fn()
+        mp.bound["hookdial-close"].fn()
+        t.eq(actions, {
+            { type = "move", delta = -1 },
+            { type = "move", delta = 1 },
+            { type = "move", delta = -10 },
+            { type = "move", delta = 10 },
+            { type = "move", delta = -math.huge },
+            { type = "move", delta = math.huge },
+            { type = "adjust", direction = -1, size = "normal" },
+            { type = "adjust", direction = 1, size = "normal" },
+            { type = "adjust", direction = -1, size = "coarse" },
+            { type = "adjust", direction = 1, size = "coarse" },
+            { type = "adjust", direction = -1, size = "fine" },
+            { type = "adjust", direction = 1, size = "fine" },
+            { type = "reset" },
+            { type = "reset_shader" },
+            { type = "enter_value" },
+            { type = "preset_save" },
+            { type = "preset_load" },
+            { type = "toggle_watch" },
+            { type = "close" },
+        })
+    end)
+
+    t.test("adapter keeps the window across updates and re-renders on resize", function()
+        local mp = fake_mp({ w = 1280, h = 720 })
+        local adapter = ui.new({ mp = mp, options = { font_size = 22, max_rows = 10 },
+            on_action = function() end })
+        adapter:open(view(rows(30), 1))
+        t.ok(mp.overlays[1].data:find("row01", 1, true))
+        adapter:update(view(rows(30), 15))
+        local data = mp.overlays[1].data
+        t.ok(not data:find("row05", 1, true), "scrolled off the top")
+        t.ok(data:find("row06", 1, true) and data:find("row15", 1, true), "window 6..15")
+        t.ok(not data:find("row16", 1, true))
+        t.eq(mp.overlays[1].updates, 2)
+        mp.dims = { w = 800, h = 600 }
+        mp.observer.fn("osd-dimensions", mp.dims)
+        t.eq(mp.overlays[1].res_x, 800)
+        t.eq(mp.overlays[1].res_y, 600)
+        t.eq(mp.overlays[1].updates, 3)
+        local before = mp.overlays[1].data
+        mp.observer.fn("osd-dimensions", { w = 800, h = 600 })
+        t.eq(mp.overlays[1].updates, 3, "same dimensions do not re-render")
+        adapter:update(view(rows(30), 2))
+        t.ok(mp.overlays[1].data ~= before, "update re-renders")
+    end)
+
+    t.test("adapter ignores update and close while closed and open is repeatable", function()
+        local mp = fake_mp({ w = 1280, h = 720 })
+        local adapter = ui.new({ mp = mp, options = { max_rows = 10 }, on_action = function() end })
+        adapter:update(view(rows(5), 1))
+        adapter:close()
+        t.eq(adapter:is_open(), false)
+        t.eq(#mp.overlays, 0)
+        adapter:open(view(rows(5), 1))
+        adapter:open(view(rows(5), 3))
+        t.eq(#mp.overlays, 1, "one overlay even when open is called twice")
+        local names = 0
+        for _ in pairs(mp.bound) do
+            names = names + 1
+        end
+        t.eq(names, 19, "bindings are not duplicated")
+        adapter:close()
+        local left = 0
+        for _ in pairs(mp.bound) do
+            left = left + 1
+        end
+        t.eq(left, 0)
+    end)
 end
