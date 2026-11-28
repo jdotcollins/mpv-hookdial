@@ -1,7 +1,6 @@
 //!PARAM radius
 //!DESC Unsigned radius (gpu-next only)
 //!TYPE uint
-//!MINIMUM 0
 //!MAXIMUM 8
 2
 

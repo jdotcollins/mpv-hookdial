@@ -1,1 +1,1 @@
-{"level":"error","text":"Missing type for param 'in the file, even inside a comment.'\n","prefix":"vo/gpu"}
+{"prefix":"vo/gpu","level":"error","text":"Missing type for param 'in the file, even inside a comment.'\n"}

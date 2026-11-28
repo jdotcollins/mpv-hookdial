@@ -1,0 +1,58 @@
+{"text":"Initial value 1.500000 above declared maximum 1.000000!\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"Failed to parse user shader:\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  1] //!PARAM a\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  2] //!TYPE float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  3] //!MINIMUM 0.0\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  4] //!MAXIMUM 1.0\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  5] 1.5\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  6] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  7] //!PARAM b\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  8] //!TYPE int\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[  9] 1.5\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 10] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 11] //!PARAM c\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 12] //!TYPE float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 13] //!MINIMUM low\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 14] 0.0\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 15] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 16] //!PARAM d\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 17] //!TYPE ENUM float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 18] X\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 19] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 20] //!PARAM e\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 21] //!TYPE float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 22] //!WHATEVER 1\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 23] 0.0\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 24] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 25] //!PARAM f\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 26] //!TYPE float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 27] 0.5\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 28] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 29] //!PARAM f\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 30] //!TYPE float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 31] 0.25\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 32] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 33] //!PARAM ok\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 34] //!TYPE float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 35] 0.75\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 36] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 37] //!HOOK MAIN\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 38] //!BIND HOOKED\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 39] //!DESC hookdial fixture: one of every PARAM error, then a PARAM with no value\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 40] vec4 hook() {\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 41]     return HOOKED_tex(HOOKED_pos) * f * ok;\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 42] }\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 43] \n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 44] //!PARAM g\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"[ 45] //!TYPE float\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"  Backtrace:\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #0  0x7ff6305c4ce2 in mpv_render_context_get_info+0x18b9b2 (C:\\mpv\\mpv.exe+0x1254ce2) (0x141254ce2)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #1  0x7ff63044ed3d in mpv_render_context_get_info+0x15a0d (C:\\mpv\\mpv.exe+0x10ded3d) (0x1410ded3d)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #2  0x7ff630450441 in mpv_render_context_get_info+0x17111 (C:\\mpv\\mpv.exe+0x10e0441) (0x1410e0441)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #3  0x7ff63044a57f in mpv_render_context_get_info+0x1124f (C:\\mpv\\mpv.exe+0x10da57f) (0x1410da57f)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #4  0x7ff630434243 in mpv_stream_cb_add_ro+0x9fd63 (C:\\mpv\\mpv.exe+0x10c4243) (0x1410c4243)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #5  0x7ff63036f0b6 (C:\\mpv\\mpv.exe+0xfff0b6) (0x140fff0b6)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #6  0x7ff6304356a5 in mpv_stream_cb_add_ro+0xa11c5 (C:\\mpv\\mpv.exe+0x10c56a5) (0x1410c56a5)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #7  0x7ffa9deccd2f in wcsrchr+0x14f (C:\\WINDOWS\\System32\\ucrtbase.dll+0x2cd2f) (0x18002cd2f)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #8  0x7ffa9f90dda6 in BaseThreadInitThunk+0x16 (C:\\WINDOWS\\System32\\KERNEL32.DLL+0x2dda6) (0x18002dda6)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}
+{"text":"    #9  0x7ffaa08d9c5b in RtlUserThreadStart+0x2b (C:\\WINDOWS\\SYSTEM32\\ntdll.dll+0xc9c5b) (0x1800c9c5b)\n","prefix":"vo/gpu-next/libplacebo","level":"error"}

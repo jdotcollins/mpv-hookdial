@@ -10,22 +10,15 @@
 -- passed, 1 at least one test failed, 2 the runner itself failed (no tests, load error).
 
 local mp = require("mp")
-local utils = require("mp.utils")
-local options = require("mp.options")
 
-local opts = {
-    filter = "", -- only run tests whose "<file>: <name>" contains this text
-    dir = "tests/unit", -- relative to the repo root
-}
-options.read_options(opts, "runner")
+-- Everything that can fail runs inside run(), under xpcall at the bottom, so any error ends
+-- mpv with exit code 2 instead of leaving it idle. (A syntax error in this file still can't
+-- be caught here; run.ps1 and run.sh kill mpv after a timeout for that case.)
+local utils, root
 
 local function dirname(path)
     return (path:gsub("[/\\][^/\\]*$", ""))
 end
-
-local source = debug.getinfo(1, "S").source:gsub("^@", "")
-local root = dirname(dirname(utils.join_path(utils.getcwd(), source))):gsub("\\", "/")
-package.path = root .. "/hookdial/?.lua;" .. root .. "/tests/?.lua;" .. package.path
 
 local function log(...)
     mp.msg.info(string.format(...))
@@ -142,6 +135,17 @@ end
 -- Run ----------------------------------------------------------------------------------------
 
 local function run()
+    utils = require("mp.utils")
+    local opts = {
+        filter = "", -- only run tests whose "<file>: <name>" contains this text
+        dir = "tests/unit", -- relative to the repo root
+    }
+    require("mp.options").read_options(opts, "runner")
+
+    local source = debug.getinfo(1, "S").source:gsub("^@", "")
+    root = dirname(dirname(utils.join_path(utils.getcwd(), source))):gsub("\\", "/")
+    package.path = root .. "/hookdial/?.lua;" .. root .. "/tests/?.lua;" .. package.path
+
     log("hookdial tests: %s%s, mpv %s", _VERSION, rawget(_G, "jit") and (" / " .. jit.version) or "",
         mp.get_property("mpv-version", "?"))
 

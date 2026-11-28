@@ -38,10 +38,13 @@ return function(t)
         end
     end)
 
-    t.test("a fixture that fails on gpu-next also fails on gpu", function()
+    t.test("a fixture that fails only on gpu-next has only trailing_text errors", function()
         for name, entry in pairs(expected) do
-            if not entry.loads["gpu-next"] then
-                t.eq(entry.loads.gpu, false, name)
+            if not entry.loads["gpu-next"] and entry.loads.gpu then
+                t.ok(#entry.parse.errors > 0, name)
+                for _, err in ipairs(entry.parse.errors) do
+                    t.eq(err.kind, "trailing_text", name)
+                end
             end
         end
     end)
@@ -59,6 +62,20 @@ return function(t)
             local vo, name = stem:match("^(.-)%.(.*)$")
             t.ok(expected[name], stem .. ": unknown fixture")
             t.eq(expected[name].loads[vo], false, stem .. ": logs are only kept for failures")
+        end
+    end)
+
+    t.test("every fixture that fails on a renderer has a captured log for it", function()
+        local have = {}
+        for _, stem in ipairs(list("logs", "^(.*)%.jsonl$")) do
+            have[stem] = true
+        end
+        for name, entry in pairs(expected) do
+            for _, vo in ipairs({ "gpu", "gpu-next" }) do
+                if not entry.loads[vo] then
+                    t.ok(have[vo .. "." .. name], "missing logs/" .. vo .. "." .. name .. ".jsonl")
+                end
+            end
         end
     end)
 

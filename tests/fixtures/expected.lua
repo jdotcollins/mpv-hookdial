@@ -9,11 +9,14 @@
 --     ENUM params: default is the 0-based index of the first value, min 0, max #enum - 1.
 --   auto            names declared as PARAM that mpv fills in itself (never sliders)
 --   defines         tunable numeric #define lines, in order of first appearance
---     name, is_int, default, min, max, min_exclusive (true or nil), desc (trailing comment), lines
+--     name, is_int, default, min, max, min_exclusive / max_exclusive (true or nil),
+--     desc (trailing comment), lines. Only #defines inside a hook pass body count: mpv
+--     discards text before the first header and after a PARAM default.
 --   skipped_defines #define lines that are not offered, with a reason:
 --     "constant" (PI and friends), "macro" (function-like), "expression" (not a plain number),
 --     "conflict" (same name, different values in different passes)
---   errors          parse errors mpv would also reject; tests compare only `kind` and `line`
+--   errors          parse errors mpv would also reject; tests compare only `kind` and `line`.
+--                   Kind "trailing_text" fails on gpu-next only (vo=gpu ignores that text).
 --   requires_gpu_next  true when any param is CONSTANT, DYNAMIC or uint (vo=gpu rejects those)
 --
 -- `loads` was measured with tests/tools/fixture_check.lua on mpv v0.42.0-38 + libplacebo 7.391.
@@ -109,6 +112,7 @@ return {
         loads = { gpu = false, ["gpu-next"] = true },
         parse = {
             params = {
+                -- No MINIMUM in the file: uint's implicit minimum 0 is reported.
                 { name = "radius", type = "uint", desc = "Unsigned radius (gpu-next only)", min = 0, max = 8,
                   default = 2, line = 1 },
             },
@@ -206,6 +210,72 @@ return {
             params = none,
             auto = none, defines = none, skipped_defines = none,
             errors = { { kind = "missing_type", line = 1 } },
+            requires_gpu_next = false,
+        },
+    },
+
+    mixed = {
+        -- PARAM and #define in one shader (the model shows the defines only with
+        -- defines=always). "//!" inside a DESC is fine: a header line is one directive.
+        -- before_first_header sits before the first header, where mpv ignores text, so it
+        -- is neither offered nor reported.
+        loads = { gpu = true, ["gpu-next"] = true },
+        parse = {
+            params = {
+                { name = "gain", type = "float", desc = "Gain (see //!HOOK docs)", min = 0.0, max = 2.0,
+                  default = 1.0, line = 5 },
+            },
+            auto = none,
+            defines = {
+                { name = "strength", is_int = false, default = 0.5, min = 0, max = 1, desc = "[0, 1]", lines = { 16 } },
+                { name = "lo_only", is_int = false, default = 0.2, min = 0.1, desc = "[>=0.1]", lines = { 17 } },
+                { name = "hi_only", is_int = true, default = 4, max = 8, desc = "[<=8]", lines = { 18 } },
+                { name = "hi_strict", is_int = false, default = 0.9, max = 1, max_exclusive = true, desc = "[<1]",
+                  lines = { 19 } },
+            },
+            skipped_defines = {
+                { name = "Eps", reason = "constant", line = 20 },
+                { name = "mixed_kind", reason = "conflict", line = 21 },
+            },
+            errors = none,
+            requires_gpu_next = false,
+        },
+    },
+
+    broken_param_many = {
+        -- One of each PARAM error. mpv stops at the first; params.parse reports all of them
+        -- and keeps the valid params, so the menu can list every problem at once.
+        loads = { gpu = false, ["gpu-next"] = false },
+        parse = {
+            params = {
+                { name = "f", type = "float", default = 0.5, line = 25 },
+                { name = "ok", type = "float", default = 0.75, line = 33 },
+            },
+            auto = none, defines = none, skipped_defines = none,
+            errors = {
+                { kind = "bad_value", line = 5 },
+                { kind = "bad_value", line = 9 },
+                { kind = "bad_bound", line = 13 },
+                { kind = "enum_type", line = 17 },
+                { kind = "unknown_directive", line = 22 },
+                { kind = "duplicate", line = 29 },
+                { kind = "missing_value", line = 44 },
+            },
+            requires_gpu_next = false,
+        },
+    },
+
+    param_trailing_text = {
+        -- Text between a PARAM default and the next "//!": vo=gpu ignores it, libplacebo
+        -- parses it as part of the value and rejects the shader ("Failed parsing variable
+        -- data"). The #define there is in no pass, so it is not offered either.
+        loads = { gpu = true, ["gpu-next"] = false },
+        parse = {
+            params = {
+                { name = "gain", type = "float", default = 1.0, line = 1 },
+            },
+            auto = none, defines = none, skipped_defines = none,
+            errors = { { kind = "trailing_text", line = 4 } },
             requires_gpu_next = false,
         },
     },
