@@ -479,7 +479,9 @@ ui_osd.window(count, selected, max_rows, first) -> first, last   -- pure: visibl
 - Scrolling: `window` keeps the previous `first` (nil on open) unless the selection falls
   outside `first .. first + max_rows - 1`; then it scrolls by the smallest amount that brings
   the selection back in. On open, the selection is placed as close to the top as the list
-  allows. The adapter stores the returned `first` and passes it to the next call.
+  allows. `first` is always clamped so the window never runs past the end of the list (after
+  the list shrinks, too). With no rows, `window` returns `1, 0`. The adapter stores the
+  returned `first` and passes it to the next call.
 
 - One `mp.create_osd_overlay("ass-events")` overlay, with `res_x`/`res_y` from the
   `osd-dimensions` property, re-rendered on resize.
