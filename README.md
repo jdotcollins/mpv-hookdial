@@ -32,7 +32,7 @@ opens a small mpv window, so it needs a GPU and a desktop session:
 
 ```sh
 MPV=/path/to/mpv tests/integration/run.sh                 # Linux, macOS
-tests/integration/run.ps1 -Mpv C:\path\to\mpv.com      # Windows
+tests/integration/run.ps1 -Mpv C:\path\to\mpv.com          # Windows
 ```
 
 `tests/tools/fixture_check.lua` checks the fixture shaders against a real GPU renderer; see
