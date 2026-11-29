@@ -485,15 +485,23 @@ ui_osd.window(count, selected, max_rows, first) -> first, last   -- pure: visibl
 - Scrolling: `window` keeps the previous `first` (nil on open) unless the selection falls
   outside `first .. first + max_rows - 1`; then it scrolls by the smallest amount that brings
   the selection back in. On open, the selection is placed as close to the top as the list
-  allows. The adapter stores the returned `first` and passes it to the next call.
+  allows. `first` is always clamped so the window never runs past the end of the list (after
+  the list shrinks, too). With no rows, `window` returns `1, 0`. The adapter stores the
+  returned `first` and passes it to the next call.
 
-- One `mp.create_osd_overlay("ass-events")` overlay, with `res_x`/`res_y` from the
-  `osd-dimensions` property, re-rendered on resize.
+- One `mp.create_osd_overlay("ass-events")` overlay. It is laid out in a space 720 lines
+  high (`res_y = 720`, `res_x = 720 * w / h` from `osd-dimensions`), so `font_size` means
+  "at 720p" and libass scales it to the window; re-rendered on resize. When the OSD has no
+  size yet (`w` or `h` is 0, as with vo=null) it uses 1280x720.
 - Panel at the left edge, semi-transparent background, rows scrolled so the selection stays
   visible. Param and define rows: label, a bar showing `fraction` (no bar when nil), value
   text. Changed values in an accent colour, pending values dimmed, status rows in a warning
-  colour. A footer with the key hints and `view.footer`.
-- All text passes through an ASS escape (`\`, `{`, `}`, and newlines).
+  colour. Under the list: the selected row's `desc`, the key hints and `view.footer`. Text
+  is clipped to the panel, and labels stop before the bar. A shader row followed by a
+  message row of the same shader does not repeat the message.
+- All text passes through an ASS escape: `{` and `}` get a backslash, newlines become
+  `\N`, and a backslash is followed by U+2060 WORD JOINER as mpv's `escape-ass` does (ASS
+  has no backslash escape, so `C:\new` would otherwise read as a line break).
 
 ### 5.8 main — task 8, Claude
 
