@@ -481,6 +481,7 @@ Actions sent to `on_action`:
 { type = "enter_value" }          -- Enter: main asks for an exact value with mp.input.get
 { type = "preset_save" }          -- s
 { type = "preset_load" }          -- l
+{ type = "preset_delete" }        -- d
 { type = "toggle_watch" }         -- w
 { type = "close" }                -- Esc
 ```
@@ -492,8 +493,8 @@ removes all of them on close. Only the arrow keys, PgUp and PgDn repeat when hel
   `ui:close()`. Selection is owned by `main`, which moves it with `model.next_selectable`
   and calls `update`.
 - Exact values and presets go through mpv's console, not the adapter: for `enter_value`,
-  `preset_save` and `preset_load`, `main` calls `ui:close()`, asks with `mp.input.get`
-  (a value or a preset name) or `mp.input.select` (pick a preset), applies the result, and
+  `preset_save`, `preset_load` and `preset_delete`, `main` calls `ui:close()`, asks with `mp.input.get`
+  (a value or a preset name) or `mp.input.select` (pick a preset to load or delete), applies the result, and
   calls `ui:open(view)` again when the console closes, whether it was submitted or
   cancelled.
 
@@ -519,7 +520,9 @@ ui_osd.window(count, selected, max_rows, first) -> first, last   -- pure: visibl
   visible. Param and define rows: label, a bar showing `fraction` (no bar when nil), value
   text. Changed values in an accent colour, pending values dimmed, status rows in a warning
   colour. Under the list: the selected row's `desc`, the key hints and `view.footer`. Text
-  is clipped to the panel, and labels stop before the bar. A shader row followed by a
+  that would not fit (estimated by `ui_osd.measure`, since libass gives scripts no font
+  metrics) is shortened with an ellipsis by `ui_osd.fit`, and `\clip` to the panel stays as
+  a backstop; labels stop before the bar. A shader row followed by a
   message row of the same shader does not repeat the message.
 - All text passes through an ASS escape: `{` and `}` get a backslash, newlines become
   `\N`, and a backslash is followed by U+2060 WORD JOINER as mpv's `escape-ass` does (ASS
