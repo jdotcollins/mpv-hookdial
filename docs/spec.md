@@ -210,9 +210,12 @@ opts.same(a, b) -> bool                     -- entry lists equal after normalize
 The baseline is the user's own `glsl-shader-opts`, kept in hookdial's memory. `main` reads
 it at startup. Because identical keys collapse, mpv's property may not show a user entry
 while hookdial overrides the same key; the copy in memory is what lets a reset bring the
-user's value back. When the property changes, `main` compares `parse_list(new)` with the
-list it last wrote using `opts.same`; if they differ, someone else changed it, and the new
-baseline is the new list minus every entry whose key hookdial currently owns.
+user's value back. Before every write, and when it rebuilds, `main` compares
+`parse_list(current)` with the list it last wrote using `opts.same`; if they differ, someone
+else changed it, and the new baseline is the current list minus the entries hookdial last
+wrote (same key and value). Where one of those hid a user entry with the same key, the
+user's entry is carried over from the old baseline. So hookdial never writes over a change
+made from outside, even with the menu closed.
 
 ### 5.3 model (pure) — task 8, Claude
 
@@ -230,6 +233,7 @@ m:schema(i) -> { params = { [name] = Param }, defines = { [name] = Define } }
 m:opts_entries() -> { Entry }                 -- every //!PARAM value that differs from its default
 m:define_values(i) -> { [name] = number }|nil -- nil when shader i has no changed #define
 m:set_status(i, status, message)              -- status nil | "failed" | "reloading"
+m:set_pending(id, flag)                       -- marks a row pending while main debounces its recompile
 model.next_selectable(rows, from, delta) -> index
 ```
 
@@ -410,17 +414,26 @@ Only the shaderc format (`input:N:`) is verified (Windows, d3d11, both renderers
 drivers print their own formats (`0:N(c): error`, `0(N) : error`); recognise those best
 effort, untested until someone sends a log. The compute-pass dump header is unverified.
 
-`main` subscribes with `mp.enable_messages("warn")` and the `log-message` event.
+`main` subscribes with `mp.enable_messages("error")` and the `log-message` event, feeds only
+`vo/...` prefixes, and calls `flush()` 100 ms after the last one.
 
 ### 5.6 reload (mpv) — task 8, Claude
 
 ```lua
-local r = reload.new({ mp = mp, utils = utils, dir = path, session = pid })
-r:copy(source, text) -> path        -- writes <dir>/<basename without ext>.hd<session>x<gen>
-r:swap(index, path)                 -- replaces entry index of glsl-shaders with path
+local r = reload.new({ mp = mp, utils = utils, dir = path, session = pid, interval = s })
+                                    -- dir nil or "" = reload.temp_dir(); interval = poll_interval
+r:read(path) -> text|nil            -- whole file, after expand-path (~~ etc.)
+r:copy(source, text) -> path|nil, err  -- writes <dir>/<basename without ext>.hd<session>x<gen>
+r:swap(index, path, old) -> bool    -- replaces entry index of glsl-shaders with path; when old is
+                                    -- given and entry index is not old, the entry equal to old;
+                                    -- false when there is none. A copy that leaves the list is deleted.
+r:caused(list) -> bool              -- list is one of the last 8 lists swap set
 r:source_of(path) -> path           -- the real file behind a hookdial copy; identity otherwise
 r:is_ours(path) -> bool
-r:watch(sources, on_change)         -- poll every poll_interval; on_change(i, text)
+r:watch(sources, on_change)         -- sources = { { source, text } }; poll every interval; on_change(i, text)
+r:poll()                            -- one polling step (the timer calls it; tests call it directly)
+r:loaded(i, text)                   -- the text last loaded for watched entry i (after a forced reload)
+r:is_watching() -> bool
 r:unwatch()
 r:cleanup()                         -- delete this session's copies, and others older than 24 h
 ```
@@ -551,6 +564,17 @@ Behaviour:
   over an existing file).
 - On `shutdown`: `r:cleanup()`. hookdial does not put original paths back into
   `glsl-shaders`, because mpv would serve their cached old text.
+- Values survive a rebuild (menu reopened, list or renderer changed): before rebuilding,
+  `main` keeps the values that differ from their default, per source file, and re-applies
+  them through `presets.fit`, except params whose value in the user's own
+  `glsl-shader-opts` changed since. A shader that leaves the list loses its values. Turning
+  watch on and `reload` rebuild first when `glsl-shaders` changed while nothing tracked it.
+- `reload.caused` consumes the list it matches and older ones, so a toggle that recreates
+  an earlier list is seen as a change from outside. Error statuses are kept per
+  source file and cleared when that shader is swapped.
+- `vo/...` error messages logged before the first load (up to 2000) are kept and fed to the
+  collector right after it, so errors from mpv's start show on the right shader. Later
+  events with no shader show in the footer.
 
 ## 6. Files hookdial writes
 
