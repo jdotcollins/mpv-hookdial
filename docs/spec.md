@@ -316,25 +316,33 @@ File (read and written by `main` at `~~/script-opts/hookdial-presets.json`):
   otherwise. `put` on an existing name overwrites it.
 - Numbers are written as strings formatted `%.9g`, because mpv's `utils.format_json` prints
   floats with `%f` and would turn 1e-7 into `0.000000`. ENUM values are written as their
-  name. `from_table` accepts a number or a numeric string for numbers.
+  name.
 - mpv's `format_json` writes an empty table as `[]`; `from_table` treats an empty array as
   an empty map wherever a map is expected.
 - `from_table`: a non-table input gives an empty store with no warning (first run). A table
   whose `version` is not 1, including a missing `version`, gives an empty store and the
-  warning `"unsupported presets version <v>"`. Malformed shader or preset entries are
-  dropped with one warning each. `from_table` does not know the shaders, so it keeps any
-  string or number value; `fit` checks them.
+  warning `"unsupported presets version <v>"`. Dropped with one warning each: a shader
+  entry whose key is not a non-empty string or whose value is not a table; a preset whose
+  name is invalid (as for `put`), whose value is not a table, or whose `params` or `defines`
+  is present but not a table; a second preset whose name equals another after trimming; a
+  single value that is not a string or number (the rest of its preset is kept).
+  `from_table` does not know the shaders, so it keeps every string and number exactly as
+  written (an ENUM name may look like a number); `fit` converts them.
+- `get` and `remove` trim the name like `put`. `put` raises with no position prefix.
 - `fit(values, schema)` (schema as from `model:schema(i)`): drops names the shader no longer
-  has (`reason = "unknown"`); drops values that are not numbers for numeric params, and
-  ENUM names not in the list (`"bad_value"`); converts an integer given for an ENUM to its
-  name when in range; rounds integer types; clamps numbers to the bounds, and a value that
-  lands on an exclusive bound is `"bad_value"`. `skipped` entries are
-  `{ kind = "param"|"define", name, reason }`.
+  has (`reason = "unknown"`). Numeric params and defines take a number or a string
+  `tonumber` accepts; anything else, NaN and infinities are `"bad_value"`. An ENUM takes an
+  exact name first, then an integer (number or string) as an index; anything else is
+  `"bad_value"`. Integer types are rounded; numbers are clamped to the bounds, and a value
+  that lands on an exclusive bound is `"bad_value"`. `skipped` entries are
+  `{ kind = "param"|"define", name, reason }`, params first, each kind sorted by name.
 
 ### 5.5 errors (pure) — task 11, Mistral agent
 
 ```lua
-local c = errors.new(shaders)   -- shaders: { { name, source, text, parse } } currently loaded
+local c = errors.new(shaders, clock)  -- shaders: { { name, source, text, parse } } currently loaded
+                                      -- clock: function returning seconds (main passes mp.get_time);
+                                      -- nil means a clock that always returns 0
 c:set_shaders(shaders)
 c:feed(msg) -> { Event }        -- msg = { prefix, level, text } exactly as mpv's log-message event
 c:flush() -> { Event }          -- close any open dump; main calls it 100 ms after the last message
@@ -375,7 +383,13 @@ Mapping an event to a shader:
   parse errors of the shader that declares `<p>`.
 - An event is emitted when the dump that completes it ends: on the next line that is not a
   dump line, or on `flush()`.
-- The same `(shader, line, message)` within 2 seconds is reported once: with
+- `message` for a compile error is the text after `error: `, with a leading `'' :` (an
+  empty token) removed and runs of spaces collapsed: `input:81: error: '' :  syntax error,
+  unexpected RETURN` → `syntax error, unexpected RETURN`. Other messages are the line as
+  logged, without the trailing newline.
+- `errors.format(event)`: `"<shader>: line <n>: <message>"`; without a line
+  `"<shader>: <message>"`; without a shader `"unknown shader: <message>"`.
+- The same `(shader, line, message)` within 2 seconds of `clock()` is reported once: with
   `--log-file`, vo=gpu printed each parse error twice (at renderer init and again on
   reconfigure).
 
