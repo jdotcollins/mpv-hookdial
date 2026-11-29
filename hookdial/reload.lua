@@ -152,8 +152,10 @@ function M:watch(sources, on_change)
     for i, s in ipairs(sources) do
         local info = self.utils.file_info(self:expand(s.source))
         self.watched[i] = {
-            source = s.source, text = s.text,
-            seen = info and (info.mtime .. ":" .. info.size) or nil, changed = false,
+            source = s.source,
+            text = s.text,
+            seen = info and (info.mtime .. ":" .. info.size) or nil,
+            changed = false,
         }
     end
     self.on_change = on_change

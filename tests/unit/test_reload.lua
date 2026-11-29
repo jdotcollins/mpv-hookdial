@@ -44,7 +44,14 @@ return function(t)
         t.eq(path, dir .. "/param_float_crlf.hd4242x1")
         t.eq(read(path), text)
         t.eq(r:copy("x/y.glsl", "a"), dir .. "/y.hd4242x2", "generation counts up")
-        for _, src in ipairs({ "a/param_float.glsl", "a/b.c.glsl", "a/noext", "a/.hidden", "a/.hidden.glsl", "a\\win.hook" }) do
+        for _, src in ipairs({
+            "a/param_float.glsl",
+            "a/b.c.glsl",
+            "a/noext",
+            "a/.hidden",
+            "a/.hidden.glsl",
+            "a\\win.hook",
+        }) do
             local p = r:copy(src, "")
             t.eq(opts.shader_name(p), opts.shader_name(src), src)
         end
@@ -157,7 +164,11 @@ return function(t)
     end)
 
     t.test("cleanup removes this session's copies and stale ones, nothing else", function()
-        local r = new({ now = function() return os.time() + 2 * 24 * 3600 end })
+        local r = new({
+            now = function()
+                return os.time() + 2 * 24 * 3600
+            end,
+        })
         local mine = r:copy("s.glsl", "x")
         write(dir .. "/old.hd99x3", "x") -- another session, stale by the fake clock
         write(dir .. "/keep.glsl", "x")

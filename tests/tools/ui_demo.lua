@@ -22,36 +22,46 @@ local ui_osd = require("ui_osd")
 -- One entry per Row, roughly what model:rows() would produce for four shaders.
 local SPEC = {
     { kind = "shader", label = "film_grain" },
-    { kind = "param", name = "strength", type = "float", default = 0.42, min = 0, max = 1,
-      desc = "grain amount" },
-    { kind = "param", name = "scale", type = "float", default = 1, min = 1, max = 4,
-      start = 1.6 },
+    {
+        kind = "param",
+        name = "strength",
+        type = "float",
+        default = 0.42,
+        min = 0,
+        max = 1,
+        desc = "grain amount",
+    },
+    { kind = "param", name = "scale", type = "float", default = 1, min = 1, max = 4, start = 1.6 },
     { kind = "param", name = "seed", type = "int", default = 7, min = 0, max = 100 },
-    { kind = "param", name = "pattern", type = "enum", default = 1,
-      names = { "gauss", "uniform", "poisson" } },
+    { kind = "param", name = "pattern", type = "enum", default = 1, names = { "gauss", "uniform", "poisson" } },
     { kind = "param", name = "noise_amp", type = "float", default = 0.025 },
     { kind = "define", name = "BLUR_RADIUS", default = 3, min = 1, max = 9 },
     { kind = "shader", label = "adaptive_sharpen" },
-    { kind = "param", name = "contrast", type = "float", default = 1, min = 0.5, max = 2,
-      start = 1.15, pending = true },
+    {
+        kind = "param",
+        name = "contrast",
+        type = "float",
+        default = 1,
+        min = 0.5,
+        max = 2,
+        start = 1.15,
+        pending = true,
+    },
     { kind = "param", name = "iterations", type = "int", default = 2, min = 1, max = 8 },
     { kind = "param", name = "cutoff", type = "float", default = 0.5 },
-    { kind = "param", name = "mode", type = "enum", default = 0,
-      names = { "luma", "chroma", "both" } },
+    { kind = "param", name = "mode", type = "enum", default = 0, names = { "luma", "chroma", "both" } },
     { kind = "define", name = "USE_CACHE", default = 1, min = 0, max = 1 },
     { kind = "define", name = "TAPS", default = 5, min = 3, max = 15 },
     { kind = "shader", label = "vignette" },
     { kind = "param", name = "radius", type = "float", default = 0.85, min = 0.3, max = 1.5 },
-    { kind = "param", name = "softness", type = "float", default = 0.5, min = 0, max = 1,
-      desc = "edge falloff" },
+    { kind = "param", name = "softness", type = "float", default = 0.5, min = 0, max = 1, desc = "edge falloff" },
     { kind = "define", name = "VIGN_SQR", default = 0, min = 0, max = 1 },
     { kind = "shader", label = "broken_glsl" },
     { kind = "message", message = "needs vo=gpu-next", status = "unsupported", selectable = false },
     { kind = "shader", label = "crt_royale" },
     { kind = "param", name = "curvature", type = "float", default = 1.5, min = 0, max = 4 },
     { kind = "param", name = "scanline", type = "float", default = 0.3, min = 0, max = 1 },
-    { kind = "param", name = "mask_type", type = "enum", default = 2,
-      names = { "aperture", "slot", "shadow" } },
+    { kind = "param", name = "mask_type", type = "enum", default = 2, names = { "aperture", "slot", "shadow" } },
     { kind = "param", name = "beam_width", type = "float", default = 0.7, min = 0.1, max = 2 },
 }
 
@@ -60,6 +70,7 @@ local value, pending = {}, {}
 local shader_of = {}
 local shader_count = 0
 local refresh -- forward declaration; defined after build_view
+local ui -- the adapter; created below, used by refresh and on_action
 
 for i, spec in ipairs(SPEC) do
     if spec.kind == "shader" then
@@ -182,14 +193,14 @@ end
 local function move(delta)
     local n = #SPEC
     local i = state.selected
-    local dir = delta > 0 and 1 or -1
+    local step_dir = delta > 0 and 1 or -1
     if delta == math.huge then
         i = n
     elseif delta == -math.huge then
         i = 1
     else
         for _ = 1, math.min(math.abs(delta), n) do
-            local j = i + dir
+            local j = i + step_dir
             if j < 1 or j > n then
                 break
             end
@@ -201,7 +212,7 @@ local function move(delta)
         if selectable(i) then
             break
         end
-        local j = i + dir
+        local j = i + step_dir
         if j < 1 or j > n then
             break
         end
@@ -267,7 +278,7 @@ local function on_action(action)
     refresh()
 end
 
-local ui = ui_osd.new({
+ui = ui_osd.new({
     mp = mp,
     options = { font_size = 22, max_rows = 18 },
     on_action = on_action,

@@ -99,8 +99,14 @@ local function compile_start(line)
 end
 
 local function new_compile(vo, n, message)
-    return { kind = "compile", vo = vo, line = n, message = clean_compile_message(message),
-             sections = {}, cur = nil }
+    return {
+        kind = "compile",
+        vo = vo,
+        line = n,
+        message = clean_compile_message(message),
+        sections = {},
+        cur = nil,
+    }
 end
 
 local function new_parse(message)
@@ -211,8 +217,11 @@ end
 -- The same (shader, line, message) within 2 seconds of clock() is reported once: with
 -- --log-file, vo=gpu printed each parse error twice.
 local function emit(self, event, events)
-    local key = tostring(event.shader or "") .. "\1" .. tostring(event.line or "")
-        .. "\1" .. tostring(event.message or "")
+    local key = tostring(event.shader or "")
+        .. "\1"
+        .. tostring(event.line or "")
+        .. "\1"
+        .. tostring(event.message or "")
     local now = self.clock()
     for k, t in pairs(self.seen) do
         if now - t >= 2 then

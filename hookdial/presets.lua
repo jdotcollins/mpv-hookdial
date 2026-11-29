@@ -173,9 +173,11 @@ function M.from_table(tbl)
             for name, values_tbl in pairs(by_shader) do
                 local where = shader_name .. "/" .. tostring(name)
                 local trimmed = clean_name(name)
-                local values = type(values_tbl) == "table" and decode_values(values_tbl, function(what)
-                    warnings[#warnings + 1] = "dropping bad value in preset " .. where .. ": " .. what
-                end) or nil
+                local values = type(values_tbl) == "table"
+                        and decode_values(values_tbl, function(what)
+                            warnings[#warnings + 1] = "dropping bad value in preset " .. where .. ": " .. what
+                        end)
+                    or nil
                 if not trimmed or not values then
                     warnings[#warnings + 1] = "dropping malformed preset " .. where
                 elseif store.presets[shader_name] and store.presets[shader_name][trimmed] then

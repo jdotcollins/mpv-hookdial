@@ -9,9 +9,16 @@ return function(t)
         local out = {}
         for i = 1, n do
             out[i] = {
-                id = "1/p/row" .. i, kind = "param", shader = 1, name = "row" .. i,
-                label = string.format("row%02d", i), value_text = tostring(i), fraction = (i - 1) / math.max(1, n - 1),
-                changed = false, pending = false, selectable = true,
+                id = "1/p/row" .. i,
+                kind = "param",
+                shader = 1,
+                name = "row" .. i,
+                label = string.format("row%02d", i),
+                value_text = tostring(i),
+                fraction = (i - 1) / math.max(1, n - 1),
+                changed = false,
+                pending = false,
+                selectable = true,
             }
         end
         return out
@@ -97,10 +104,23 @@ return function(t)
     t.test("render shows shader rows, message rows and status text", function()
         local r = {
             { id = "1", kind = "shader", shader = 1, label = "param_float", selectable = true },
-            { id = "1/m/1", kind = "message", shader = 1, message = "needs vo=gpu-next", status = "unsupported",
-              selectable = false },
-            { id = "2", kind = "shader", shader = 2, label = "broken_glsl", status = "failed",
-              message = "line 12: syntax error", selectable = true },
+            {
+                id = "1/m/1",
+                kind = "message",
+                shader = 1,
+                message = "needs vo=gpu-next",
+                status = "unsupported",
+                selectable = false,
+            },
+            {
+                id = "2",
+                kind = "shader",
+                shader = 2,
+                label = "broken_glsl",
+                status = "failed",
+                message = "line 12: syntax error",
+                selectable = true,
+            },
         }
         local out = ui.render(view(r, 1), with_layout({ first = 1 }))
         t.ok(out:find("param_float", 1, true))
@@ -207,8 +227,13 @@ return function(t)
     t.test("adapter opens one overlay with forced bindings and closes without any", function()
         local mp = fake_mp({ w = 1280, h = 720 })
         local actions = {}
-        local adapter = ui.new({ mp = mp, options = { font_size = 22, max_rows = 10 },
-            on_action = function(a) actions[#actions + 1] = a end })
+        local adapter = ui.new({
+            mp = mp,
+            options = { font_size = 22, max_rows = 10 },
+            on_action = function(a)
+                actions[#actions + 1] = a
+            end,
+        })
         t.eq(adapter:is_open(), false)
         adapter:open(view(rows(5), 1))
         t.eq(adapter:is_open(), true)
@@ -251,8 +276,13 @@ return function(t)
     t.test("adapter sends the action tables from section 5.7", function()
         local mp = fake_mp({ w = 1280, h = 720 })
         local actions = {}
-        local adapter = ui.new({ mp = mp, options = { max_rows = 10 },
-            on_action = function(a) actions[#actions + 1] = a end })
+        local adapter = ui.new({
+            mp = mp,
+            options = { max_rows = 10 },
+            on_action = function(a)
+                actions[#actions + 1] = a
+            end,
+        })
         adapter:open(view(rows(5), 1))
         mp.bound["hookdial-up"].fn()
         mp.bound["hookdial-down"].fn()
@@ -298,8 +328,7 @@ return function(t)
 
     t.test("adapter keeps the window across updates and re-renders on resize", function()
         local mp = fake_mp({ w = 1280, h = 720 })
-        local adapter = ui.new({ mp = mp, options = { font_size = 22, max_rows = 10 },
-            on_action = function() end })
+        local adapter = ui.new({ mp = mp, options = { font_size = 22, max_rows = 10 }, on_action = function() end })
         adapter:open(view(rows(30), 1))
         t.ok(mp.overlays[1].data:find("row01", 1, true))
         adapter:update(view(rows(30), 15))
@@ -361,7 +390,15 @@ return function(t)
 
     t.test("a shader row does not repeat the message of the message row under it", function()
         local r = {
-            { id = "1", kind = "shader", shader = 1, label = "sh", status = "failed", message = "line 3: boom", selectable = true },
+            {
+                id = "1",
+                kind = "shader",
+                shader = 1,
+                label = "sh",
+                status = "failed",
+                message = "line 3: boom",
+                selectable = true,
+            },
             { id = "1/m/1", kind = "message", shader = 1, message = "line 3: boom", selectable = false },
         }
         local out = ui.render(view(r, 1), with_layout({ first = 1 }))

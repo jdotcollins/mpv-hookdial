@@ -5,14 +5,35 @@
 local M = {}
 
 M.AUTO_NAMES = {
-    PTS = true, chroma_offset_x = true, chroma_offset_y = true, min_luma = true, max_luma = true,
-    max_cll = true, max_fall = true, scene_max_r = true, scene_max_g = true, scene_max_b = true,
-    scene_avg = true, max_pq_y = true, avg_pq_y = true,
+    PTS = true,
+    chroma_offset_x = true,
+    chroma_offset_y = true,
+    min_luma = true,
+    max_luma = true,
+    max_cll = true,
+    max_fall = true,
+    scene_max_r = true,
+    scene_max_g = true,
+    scene_max_b = true,
+    scene_avg = true,
+    max_pq_y = true,
+    avg_pq_y = true,
 }
 
 local CONSTANT_NAMES = {
-    pi = true, m_pi = true, tau = true, two_pi = true, half_pi = true, e = true, eps = true,
-    epsilon = true, flt_epsilon = true, flt_max = true, flt_min = true, inf = true, infinity = true,
+    pi = true,
+    m_pi = true,
+    tau = true,
+    two_pi = true,
+    half_pi = true,
+    e = true,
+    eps = true,
+    epsilon = true,
+    flt_epsilon = true,
+    flt_max = true,
+    flt_min = true,
+    inf = true,
+    infinity = true,
     nan = true,
 }
 
@@ -201,13 +222,17 @@ local function parse_param(lines, line, col)
     local stop = next_line or (#lines + 1)
     for j = i + 1, stop - 1 do
         if trim(lines[j]) ~= "" then
-            return p, { kind = "trailing_text", line = j, message = "text after the default value of " .. name },
-                next_line, next_col
+            return p,
+                { kind = "trailing_text", line = j, message = "text after the default value of " .. name },
+                next_line,
+                next_col
         end
     end
     if next_line and next_line > i and trim(lines[next_line]:sub(1, next_col - 1)) ~= "" then
-        return p, { kind = "trailing_text", line = next_line, message = "text after the default value of " .. name },
-            next_line, next_col
+        return p,
+            { kind = "trailing_text", line = next_line, message = "text after the default value of " .. name },
+            next_line,
+            next_col
     end
     return p, nil, next_line, next_col
 end
@@ -316,7 +341,8 @@ local function resolve_defines(occurrences, order)
 end
 
 function M.parse(text)
-    local result = { params = {}, auto = {}, defines = {}, skipped_defines = {}, errors = {}, requires_gpu_next = false }
+    local result =
+        { params = {}, auto = {}, defines = {}, skipped_defines = {}, errors = {}, requires_gpu_next = false }
     if type(text) ~= "string" then
         return result
     end
@@ -406,7 +432,8 @@ function M.rewrite_defines(text, values)
         n = n + 1
         local target = targets[n]
         if target then
-            local head, _, tail = line:match("^(%s*#%s*define%s+" .. target.name .. "%s+)([^%s/]+)(.*)$") -- the value stops at a // comment
+            -- The value stops at whitespace or a // comment written right after it.
+            local head, _, tail = line:match("^(%s*#%s*define%s+" .. target.name .. "%s+)([^%s/]+)(.*)$")
             if head then
                 line = head .. target.literal .. tail
             end

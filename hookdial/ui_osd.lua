@@ -111,9 +111,9 @@ function M.render(view, layout)
         if w <= 0 or h <= 0 then
             return
         end
-        out[#out + 1] = tag(string.format("\\an7\\pos(%d,%d)\\q2\\p1\\bord0\\shad0\\1c&H%s&\\1a&H%s&",
-            x, y, col, alpha))
-            .. string.format("m 0 0 l %d 0 %d %d 0 %d{\\p0}", w, w, h, h)
+        out[#out + 1] = tag(
+            string.format("\\an7\\pos(%d,%d)\\q2\\p1\\bord0\\shad0\\1c&H%s&\\1a&H%s&", x, y, col, alpha)
+        ) .. string.format("m 0 0 l %d 0 %d %d 0 %d{\\p0}", w, w, h, h)
     end
 
     -- Text is clipped to the panel (or to clip_w) so long messages never spill over the video.
@@ -122,8 +122,9 @@ function M.render(view, layout)
     end
 
     local function text(x, y, size, col, bold, s)
-        out[#out + 1] = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b%d\\1c&H%s&",
-            x, y, size, bold and 1 or 0, col) .. clip()) .. esc(s)
+        out[#out + 1] = tag(
+            string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b%d\\1c&H%s&", x, y, size, bold and 1 or 0, col) .. clip()
+        ) .. esc(s)
     end
 
     -- Panel and title.
@@ -146,13 +147,15 @@ function M.render(view, layout)
             text(pad, y, fs, COLOR.warning, false, row.message or row.label or "")
         elseif row.kind == "shader" then
             local col = warned and COLOR.warning or COLOR.bright
-            local line = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b1\\1c&H%s&",
-                pad, y, fs, col) .. clip()) .. esc(row.label or "")
+            local line = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b1\\1c&H%s&", pad, y, fs, col) .. clip())
+                .. esc(row.label or "")
             local nxt = rows[i + 1]
             local repeated = nxt and nxt.kind == "message" and nxt.shader == row.shader
             if row.message and not repeated then
-                line = line .. tag(string.format("\\fs%d\\b0\\1c&H%s&", small_fs, COLOR.dim))
-                    .. "  " .. esc(row.message)
+                line = line
+                    .. tag(string.format("\\fs%d\\b0\\1c&H%s&", small_fs, COLOR.dim))
+                    .. "  "
+                    .. esc(row.message)
             end
             out[#out + 1] = line
             rect(pad, rows_y + k * row_h + row_h - 2, panel_w - 2 * pad, 1, COLOR.rule, COLOR.rule_a)
@@ -162,8 +165,9 @@ function M.render(view, layout)
             -- The label stops before the bar (or the value when there is no bar); the
             -- description is shown for the selected row under the list.
             local label_end = (row.fraction ~= nil and bar_x0 or value_x - value_w) - math.floor(pad / 2)
-            out[#out + 1] = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b0\\1c&H%s&",
-                pad, y, fs, label_col) .. clip(label_end)) .. esc((selected and "» " or "") .. (row.label or row.name or ""))
+            out[#out + 1] = tag(
+                string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b0\\1c&H%s&", pad, y, fs, label_col) .. clip(label_end)
+            ) .. esc((selected and "» " or "") .. (row.label or row.name or ""))
 
             local value_col = warned and COLOR.warning
                 or (row.pending and COLOR.dim or (row.changed and COLOR.accent or COLOR.bright))
@@ -174,8 +178,9 @@ function M.render(view, layout)
                 rect(bar_x0, bar_y, math.floor(bar_w * frac + 0.5), bar_h, value_col, "00")
             end
             if row.value_text ~= nil then
-                out[#out + 1] = tag(string.format("\\an9\\pos(%d,%d)\\q2\\fs%d\\b0\\1c&H%s&",
-                    value_x, y, fs, value_col)) .. esc(row.value_text)
+                out[#out + 1] = tag(
+                    string.format("\\an9\\pos(%d,%d)\\q2\\fs%d\\b0\\1c&H%s&", value_x, y, fs, value_col)
+                ) .. esc(row.value_text)
             end
         end
     end
@@ -275,8 +280,13 @@ function M:open(view)
     end
 
     self.observer = function(_, value)
-        if self.opened and value and value.w and value.h
-            and (not self.dimensions or value.w ~= self.dimensions.w or value.h ~= self.dimensions.h) then
+        if
+            self.opened
+            and value
+            and value.w
+            and value.h
+            and (not self.dimensions or value.w ~= self.dimensions.w or value.h ~= self.dimensions.h)
+        then
             self:update(self.view)
         end
     end

@@ -35,8 +35,14 @@ end
 
 local function deep_diff(actual, expected, path)
     if type(actual) ~= type(expected) then
-        return string.format("%s: expected %s %s, got %s %s", path, type(expected),
-            describe(expected), type(actual), describe(actual))
+        return string.format(
+            "%s: expected %s %s, got %s %s",
+            path,
+            type(expected),
+            describe(expected),
+            type(actual),
+            describe(actual)
+        )
     end
     if type(expected) ~= "table" then
         if actual ~= expected then
@@ -100,8 +106,16 @@ local function make_api(file, registry)
     function t.near(actual, expected, eps, msg)
         eps = eps or 1e-9
         if type(actual) ~= "number" or math.abs(actual - expected) > eps then
-            fail(string.format("%sexpected %s within %g, got %s", msg and (msg .. ": ") or "",
-                describe(expected), eps, describe(actual)), 2)
+            fail(
+                string.format(
+                    "%sexpected %s within %g, got %s",
+                    msg and (msg .. ": ") or "",
+                    describe(expected),
+                    eps,
+                    describe(actual)
+                ),
+                2
+            )
         end
     end
 
@@ -146,8 +160,12 @@ local function run()
     root = dirname(dirname(utils.join_path(utils.getcwd(), source))):gsub("\\", "/")
     package.path = root .. "/hookdial/?.lua;" .. root .. "/tests/?.lua;" .. package.path
 
-    log("hookdial tests: %s%s, mpv %s", _VERSION, rawget(_G, "jit") and (" / " .. jit.version) or "",
-        mp.get_property("mpv-version", "?"))
+    log(
+        "hookdial tests: %s%s, mpv %s",
+        _VERSION,
+        rawget(_G, "jit") and (" / " .. jit.version) or "",
+        mp.get_property("mpv-version", "?")
+    )
 
     local dir = root .. "/" .. opts.dir
     local files = utils.readdir(dir, "files")
