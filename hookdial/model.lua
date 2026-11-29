@@ -122,8 +122,15 @@ end
 
 function M:_build(i, entry, old)
     local s = {
-        path = entry.path, source = entry.source or entry.path, text = entry.text,
-        name = opts.shader_name(entry.path), values = {}, order = {}, status = nil, message = nil, pending = {},
+        path = entry.path,
+        source = entry.source or entry.path,
+        text = entry.text,
+        name = opts.shader_name(entry.path),
+        values = {},
+        order = {},
+        status = nil,
+        message = nil,
+        pending = {},
     }
     if s.text then
         s.parse = params.parse(s.text)
@@ -197,8 +204,7 @@ function M:_errors(s)
 end
 
 function M:_visible(s)
-    local show_defines = self.config.defines == "always"
-        or (self.config.defines == "auto" and #s.parse.params == 0)
+    local show_defines = self.config.defines == "always" or (self.config.defines == "auto" and #s.parse.params == 0)
     local keys = {}
     for _, key in ipairs(s.order) do
         if s.values[key].kind == "param" or show_defines then
@@ -210,8 +216,15 @@ end
 
 local function value_row(i, s, key, v)
     local r = {
-        id = i .. "/" .. key, kind = v.kind, shader = i, name = v.name, label = v.name, desc = v.rec.desc,
-        changed = v.current ~= v.default, pending = s.pending[key] == true, selectable = true,
+        id = i .. "/" .. key,
+        kind = v.kind,
+        shader = i,
+        name = v.name,
+        label = v.name,
+        desc = v.rec.desc,
+        changed = v.current ~= v.default,
+        pending = s.pending[key] == true,
+        selectable = true,
     }
     if v.is_enum then
         r.value_text = v.rec.enum[v.current + 1]
@@ -269,14 +282,25 @@ function M:rows()
         end
         head.message = head.message or msgs[1]
         for n, text in ipairs(msgs) do
-            rows[#rows + 1] = { id = i .. "/m/" .. n, kind = "message", shader = i, message = text,
-                                status = head.status, selectable = false }
+            rows[#rows + 1] = {
+                id = i .. "/m/" .. n,
+                kind = "message",
+                shader = i,
+                message = text,
+                status = head.status,
+                selectable = false,
+            }
         end
         if show_values then
             local keys = self:_visible(s)
             if #keys == 0 then
-                rows[#rows + 1] = { id = i .. "/m/" .. (#msgs + 1), kind = "message", shader = i,
-                                    message = "no tunable values", selectable = false }
+                rows[#rows + 1] = {
+                    id = i .. "/m/" .. (#msgs + 1),
+                    kind = "message",
+                    shader = i,
+                    message = "no tunable values",
+                    selectable = false,
+                }
             end
             for _, key in ipairs(keys) do
                 rows[#rows + 1] = value_row(i, s, key, s.values[key])
@@ -317,7 +341,7 @@ local function merge(a, b)
     return { opts = a.opts or b.opts, rewrite = a.rewrite or b.rewrite, recompile = a.recompile or b.recompile }
 end
 
-function M:_assign(i, v, x)
+local function assign(i, v, x)
     if x == nil then
         return nil
     end
@@ -334,7 +358,7 @@ function M:step(id, direction, size)
     if not v then
         return nil
     end
-    return self:_assign(i, v, v.current + direction * (v[size] or v.normal))
+    return assign(i, v, v.current + direction * (v[size] or v.normal))
 end
 
 function M:set(id, value)
@@ -342,13 +366,13 @@ function M:set(id, value)
     if not v then
         return nil
     end
-    return self:_assign(i, v, to_internal(v, value))
+    return assign(i, v, to_internal(v, value))
 end
 
 function M:reset(id)
     local s, v, i = self:_value(id)
     if v then
-        return self:_assign(i, v, v.default)
+        return assign(i, v, v.default)
     end
     if not s then
         return nil
@@ -356,7 +380,7 @@ function M:reset(id)
     local change
     for _, key in ipairs(s.order) do
         local w = s.values[key]
-        change = merge(change, self:_assign(i, w, w.default))
+        change = merge(change, assign(i, w, w.default))
     end
     return change
 end
@@ -383,7 +407,7 @@ function M:apply(i, values)
         for name, value in pairs(values[kind] or {}) do
             local v = s.values[prefix .. name]
             if v then
-                change = merge(change, self:_assign(i, v, to_internal(v, value)))
+                change = merge(change, assign(i, v, to_internal(v, value)))
             end
         end
     end

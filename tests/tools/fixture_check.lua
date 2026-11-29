@@ -79,8 +79,16 @@ step = function()
         if loads ~= want then
             failures = failures + 1
         end
-        mp.msg.info(string.format("%s %-9s %-18s loads=%-5s expected=%s", loads == want and "ok  " or "FAIL",
-            vo, name, tostring(loads), tostring(want)))
+        mp.msg.info(
+            string.format(
+                "%s %-9s %-18s loads=%-5s expected=%s",
+                loads == want and "ok  " or "FAIL",
+                vo,
+                name,
+                tostring(loads),
+                tostring(want)
+            )
+        )
         if opts.write_logs and #buffer > 0 then
             write_log(name)
         end

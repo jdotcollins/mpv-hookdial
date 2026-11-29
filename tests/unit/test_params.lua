@@ -70,7 +70,8 @@ return function(t)
 
     t.test("rewrite_defines changes only the listed values and keeps everything else", function()
         local text = t.fixture("shaders/defines_only.glsl")
-        local out = params.rewrite_defines(text, { curve_height = 0.5, taps = 3, shared_amount = 0.25, PI = 3, nope = 1 })
+        local out =
+            params.rewrite_defines(text, { curve_height = 0.5, taps = 3, shared_amount = 0.25, PI = 3, nope = 1 })
         local a, b = {}, {}
         for line in (text .. "\n"):gmatch("(.-)\n") do
             a[#a + 1] = line
@@ -95,7 +96,8 @@ return function(t)
     end)
 
     t.test("rewrite_defines keeps CRLF line endings", function()
-        local text = "//!HOOK MAIN\r\n//!BIND HOOKED\r\n\r\n#define k 1.0 // gain\r\nvec4 hook() { return HOOKED_tex(HOOKED_pos) * k; }\r\n"
+        local text = "//!HOOK MAIN\r\n//!BIND HOOKED\r\n\r\n#define k 1.0 // gain\r\n"
+            .. "vec4 hook() { return HOOKED_tex(HOOKED_pos) * k; }\r\n"
         local out = params.rewrite_defines(text, { k = 2 })
         t.eq(out, (text:gsub("#define k 1%.0", "#define k 2.0")))
     end)
@@ -126,7 +128,8 @@ return function(t)
     end)
 
     t.test("rewrite_defines stops the value at a // comment written right after it", function()
-        local text = "//!HOOK MAIN\n//!BIND HOOKED\n#define K 1.0// [0, 2]\nvec4 hook() { return HOOKED_tex(HOOKED_pos) * K; }\n"
+        local text =
+            "//!HOOK MAIN\n//!BIND HOOKED\n#define K 1.0// [0, 2]\nvec4 hook() { return HOOKED_tex(HOOKED_pos) * K; }\n"
         local out = params.rewrite_defines(text, { K = 1.5 })
         t.ok(out:find("#define K 1.5// [0, 2]", 1, true), out)
     end)

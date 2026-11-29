@@ -38,19 +38,31 @@ return function(t)
 
     -- What each captured log must produce with its fixture as the only loaded shader.
     local cases = {
-        ["gpu.broken_glsl"] = { kind = "compile", line = 12,
-            message = "syntax error, unexpected RETURN, expecting COMMA or SEMICOLON" },
-        ["gpu-next.broken_glsl"] = { kind = "compile", line = 12,
-            message = "syntax error, unexpected RETURN, expecting COMMA or SEMICOLON" },
+        ["gpu.broken_glsl"] = {
+            kind = "compile",
+            line = 12,
+            message = "syntax error, unexpected RETURN, expecting COMMA or SEMICOLON",
+        },
+        ["gpu-next.broken_glsl"] = {
+            kind = "compile",
+            line = 12,
+            message = "syntax error, unexpected RETURN, expecting COMMA or SEMICOLON",
+        },
         ["gpu.broken_param"] = { kind = "parse", message = "Unrecognized PARAM TYPE: 'double'!" },
         ["gpu-next.broken_param"] = { kind = "parse", message = "Unrecognized GLSL type 'double'!" },
-        ["gpu.broken_inline_directive"] = { kind = "parse",
-            message = "Missing type for param 'in the file, even inside a comment.'" },
+        ["gpu.broken_inline_directive"] = {
+            kind = "parse",
+            message = "Missing type for param 'in the file, even inside a comment.'",
+        },
         ["gpu-next.broken_inline_directive"] = { kind = "parse", message = "Missing variable type!" },
-        ["gpu.broken_param_many"] = { kind = "parse",
-            message = "Value of 1.500000 for option 'a' out of range [0.000000, 1.000000]" },
-        ["gpu-next.broken_param_many"] = { kind = "parse",
-            message = "Initial value 1.500000 above declared maximum 1.000000!" },
+        ["gpu.broken_param_many"] = {
+            kind = "parse",
+            message = "Value of 1.500000 for option 'a' out of range [0.000000, 1.000000]",
+        },
+        ["gpu-next.broken_param_many"] = {
+            kind = "parse",
+            message = "Initial value 1.500000 above declared maximum 1.000000!",
+        },
         ["gpu-next.param_trailing_text"] = { kind = "parse", message = "Failed parsing variable data: 1.0" },
         ["gpu.param_constant"] = { kind = "parse", message = "Unrecognized PARAM TYPE: 'CONSTANT float'!" },
         ["gpu.param_dynamic"] = { kind = "parse", message = "Unrecognized PARAM TYPE: 'DYNAMIC float'!" },
@@ -165,8 +177,10 @@ return function(t)
     end)
 
     t.test("format", function()
-        t.eq(errors.format({ kind = "compile", shader = "param_float", line = 12, message = "boom" }),
-            "param_float: line 12: boom")
+        t.eq(
+            errors.format({ kind = "compile", shader = "param_float", line = 12, message = "boom" }),
+            "param_float: line 12: boom"
+        )
         t.eq(errors.format({ kind = "parse", shader = "param_float", message = "boom" }), "param_float: boom")
         t.eq(errors.format({ kind = "parse", message = "boom" }), "unknown shader: boom")
         t.eq(errors.format({ kind = "compile", line = 3, message = "boom" }), "unknown shader: line 3: boom")
@@ -193,36 +207,53 @@ return function(t)
         for i, m in ipairs(msgs) do
             local n = m.text:match("^input:(%d+): error:")
             if n then
-                table.insert(msgs, i + 1, { prefix = m.prefix, level = "error",
-                    text = "input:" .. (n + 1) .. ": error: '' :  a later error\n" })
+                table.insert(msgs, i + 1, {
+                    prefix = m.prefix,
+                    level = "error",
+                    text = "input:" .. (n + 1) .. ": error: '' :  a later error\n",
+                })
                 break
             end
         end
         local events = feed_all(c, msgs)
         t.eq(#events, 1)
-        t.eq({ events[1].line, events[1].message },
-            { 12, "syntax error, unexpected RETURN, expecting COMMA or SEMICOLON" })
+        t.eq(
+            { events[1].line, events[1].message },
+            { 12, "syntax error, unexpected RETURN, expecting COMMA or SEMICOLON" }
+        )
     end)
 
     t.test("a compile error in a one-line body still maps to its shader", function()
         local text = "//!HOOK MAIN\n//!BIND HOOKED\nvec4 hook() { return HOOKED_tex(HOOKED_pos) * 2.0 }\n"
-        local c = errors.new({ { name = "one", source = "C:/one.glsl", text = text, parse = { params = {}, errors = {} } } })
+        local c =
+            errors.new({ { name = "one", source = "C:/one.glsl", text = text, parse = { params = {}, errors = {} } } })
         local events = feed_all(c, {
             { prefix = "vo/gpu-next/libplacebo", level = "error", text = "input:40: error: '' :  syntax error\n" },
             { prefix = "vo/gpu-next/libplacebo", level = "error", text = "fragment shader source:\n" },
             { prefix = "vo/gpu-next/libplacebo", level = "error", text = "[ 39] #define HOOKED_tex texture\n" },
-            { prefix = "vo/gpu-next/libplacebo", level = "error",
-              text = "[ 40] vec4 hook() { return HOOKED_tex(HOOKED_pos) * 2.0 }\n" },
+            {
+                prefix = "vo/gpu-next/libplacebo",
+                level = "error",
+                text = "[ 40] vec4 hook() { return HOOKED_tex(HOOKED_pos) * 2.0 }\n",
+            },
         })
         t.eq(#events, 1)
         t.eq({ events[1].shader, events[1].line }, { "one", 3 })
     end)
 
     t.test("vo=gpu: a quoted command or TYPE is not taken for a param name", function()
-        local named = { name = "has_bind", source = "C:/a.glsl", text = "",
-                        parse = { params = { { name = "BIND" } }, errors = {} } }
-        local broken = { name = "broken", source = "C:/b.glsl", text = "",
-                         parse = { params = {}, errors = { { kind = "bad_command" } } } }
+        local named = {
+            name = "has_bind",
+            source = "C:/a.glsl",
+            text = "",
+            parse = { params = { { name = "BIND" } }, errors = {} },
+        }
+        local broken = {
+            name = "broken",
+            source = "C:/b.glsl",
+            text = "",
+            parse = { params = {}, errors = { { kind = "bad_command" } } },
+        }
         local c = errors.new({ named, broken })
         local events = feed_all(c, { { prefix = "vo/gpu", level = "error", text = "Unrecognized command 'BIND'!\n" } })
         t.eq(events[1].shader, "broken")
@@ -230,7 +261,8 @@ return function(t)
 
     t.test("OpenGL (Mesa) 0:N(c) gives line N, not the column", function()
         local text = "//!HOOK MAIN\n//!BIND HOOKED\nvec4 hook() { return HOOKED_texOff(0) }\n"
-        local c = errors.new({ { name = "m", source = "C:/m.glsl", text = text, parse = { params = {}, errors = {} } } })
+        local c =
+            errors.new({ { name = "m", source = "C:/m.glsl", text = text, parse = { params = {}, errors = {} } } })
         local events = feed_all(c, {
             { prefix = "vo/gpu/opengl", level = "error", text = "0:7(32): error: syntax error\n" },
             { prefix = "vo/gpu/opengl", level = "error", text = "GLSL source:\n" },

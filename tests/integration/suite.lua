@@ -207,8 +207,12 @@ local function suite()
     hookdial("close")
     if paused_idle() then
         mp.set_property("glsl-shader-opts", "gain/gain=0.7")
-        check(wait_for(function() return rendered() ~= idle_sig end, 2),
-            "a glsl-shader-opts change while paused renders a frame")
+        check(
+            wait_for(function()
+                return rendered() ~= idle_sig
+            end, 2),
+            "a glsl-shader-opts change while paused renders a frame"
+        )
         expect_pixel(90, "the paused frame shows the new value")
     end
     mp.set_property_bool("pause", false)
@@ -224,7 +228,10 @@ local function suite()
     key("Shift+Right")
     expect_pixel(154, "#define amount stepped to 1.2", 4)
     local list = shader_list()
-    check(list[1] and list[1]:find("gain_define%.hd%d+x%d+$") ~= nil, "a copy is in glsl-shaders: " .. tostring(list[1]))
+    check(
+        list[1] and list[1]:find("gain_define%.hd%d+x%d+$") ~= nil,
+        "a copy is in glsl-shaders: " .. tostring(list[1])
+    )
     check(read(define) == original, "the user's file is unchanged")
 
     -- 5. Hot reload keeps the #define value and picks up the edit. It runs paused with the
@@ -235,8 +242,12 @@ local function suite()
     local idle = paused_idle()
     write(define, (original:gsub("c%.rgb %* amount", "c.rgb * amount * 0.5")))
     if idle then
-        check(wait_for(function() return rendered() ~= idle_sig end, 5),
-            "a hot reload while paused renders a frame")
+        check(
+            wait_for(function()
+                return rendered() ~= idle_sig
+            end, 5),
+            "a hot reload while paused renders a frame"
+        )
     end
     expect_pixel(77, "an edit is reloaded with amount still 1.2", 5)
     mp.set_property_bool("pause", false)
@@ -256,8 +267,10 @@ local function suite()
     local msg = wait_for(function()
         return logged("gain_define: line %d+:")
     end, 5)
-    check(msg ~= nil and msg:find("line " .. line .. ":", 1, true) ~= nil,
-        "compile error reported at line " .. line .. ": " .. tostring(msg))
+    check(
+        msg ~= nil and msg:find("line " .. line .. ":", 1, true) ~= nil,
+        "compile error reported at line " .. line .. ": " .. tostring(msg)
+    )
     write(define, original)
     expect_pixel(154, "fixing the file recovers", 5)
     hookdial("watch", "off")

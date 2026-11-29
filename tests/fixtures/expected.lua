@@ -30,7 +30,11 @@ return {
             params = {
                 { name = "gain", type = "float", desc = "Output gain", min = 0.0, max = 2.0, default = 1.0, line = 1 },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -40,7 +44,11 @@ return {
             params = {
                 { name = "gain", type = "float", desc = "Output gain", min = 0.0, max = 2.0, default = 1.0, line = 1 },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -50,7 +58,11 @@ return {
             params = {
                 { name = "levels", type = "int", desc = "Posterize levels", min = 2, max = 64, default = 16, line = 1 },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -60,7 +72,11 @@ return {
             params = {
                 { name = "mode", type = "define", desc = "Processing branch", min = 0, max = 2, default = 1, line = 1 },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -68,10 +84,22 @@ return {
         loads = { gpu = true, ["gpu-next"] = true },
         parse = {
             params = {
-                { name = "curve", type = "int", enum = { "LINEAR", "SOFT", "HARD" }, desc = "Tone curve",
-                  min = 0, max = 2, default = 0, line = 1 },
+                {
+                    name = "curve",
+                    type = "int",
+                    enum = { "LINEAR", "SOFT", "HARD" },
+                    desc = "Tone curve",
+                    min = 0,
+                    max = 2,
+                    default = 0,
+                    line = 1,
+                },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -79,10 +107,22 @@ return {
         loads = { gpu = true, ["gpu-next"] = true },
         parse = {
             params = {
-                { name = "kernel", type = "define", enum = { "BOX", "TENT", "GAUSS" }, desc = "Blur kernel",
-                  min = 0, max = 2, default = 0, line = 1 },
+                {
+                    name = "kernel",
+                    type = "define",
+                    enum = { "BOX", "TENT", "GAUSS" },
+                    desc = "Blur kernel",
+                    min = 0,
+                    max = 2,
+                    default = 0,
+                    line = 1,
+                },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -90,10 +130,22 @@ return {
         loads = { gpu = false, ["gpu-next"] = true },
         parse = {
             params = {
-                { name = "strength", type = "float", qualifier = "constant",
-                  desc = "Compile-time strength (gpu-next only)", min = 0.0, max = 1.0, default = 0.5, line = 1 },
+                {
+                    name = "strength",
+                    type = "float",
+                    qualifier = "constant",
+                    desc = "Compile-time strength (gpu-next only)",
+                    min = 0.0,
+                    max = 1.0,
+                    default = 0.5,
+                    line = 1,
+                },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = true,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = true,
         },
     },
 
@@ -101,10 +153,22 @@ return {
         loads = { gpu = false, ["gpu-next"] = true },
         parse = {
             params = {
-                { name = "phase", type = "float", qualifier = "dynamic", desc = "Per-frame phase (gpu-next only)",
-                  min = 0.0, max = 6.2832, default = 0.0, line = 1 },
+                {
+                    name = "phase",
+                    type = "float",
+                    qualifier = "dynamic",
+                    desc = "Per-frame phase (gpu-next only)",
+                    min = 0.0,
+                    max = 6.2832,
+                    default = 0.0,
+                    line = 1,
+                },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = true,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = true,
         },
     },
 
@@ -113,10 +177,21 @@ return {
         parse = {
             params = {
                 -- No MINIMUM in the file: uint's implicit minimum 0 is reported.
-                { name = "radius", type = "uint", desc = "Unsigned radius (gpu-next only)", min = 0, max = 8,
-                  default = 2, line = 1 },
+                {
+                    name = "radius",
+                    type = "uint",
+                    desc = "Unsigned radius (gpu-next only)",
+                    min = 0,
+                    max = 8,
+                    default = 2,
+                    line = 1,
+                },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = true,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = true,
         },
     },
 
@@ -127,7 +202,11 @@ return {
                 { name = "bias", type = "float", desc = "No bounds at all", default = 0.0, line = 1 },
                 { name = "lift", type = "float", desc = "Lower bound only", min = 0.0, default = 0.1, line = 6 },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -135,11 +214,21 @@ return {
         loads = { gpu = true, ["gpu-next"] = true },
         parse = {
             params = {
-                { name = "amount", type = "float", desc = "The only user-tunable param here", min = 0.0, max = 1.0,
-                  default = 0.25, line = 9 },
+                {
+                    name = "amount",
+                    type = "float",
+                    desc = "The only user-tunable param here",
+                    min = 0.0,
+                    max = 1.0,
+                    default = 0.25,
+                    line = 9,
+                },
             },
             auto = { "chroma_offset_x", "PTS" },
-            defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -148,10 +237,21 @@ return {
         parse = {
             params = {
                 { name = "gain", type = "float", desc = "Output gain", min = 0.0, max = 2.0, default = 1.0, line = 1 },
-                { name = "steps", type = "int", desc = "Declared between two hooks", min = 1, max = 8, default = 4,
-                  line = 17 },
+                {
+                    name = "steps",
+                    type = "int",
+                    desc = "Declared between two hooks",
+                    min = 1,
+                    max = 8,
+                    default = 4,
+                    line = 17,
+                },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -161,9 +261,24 @@ return {
             params = none,
             auto = none,
             defines = {
-                { name = "curve_height", is_int = false, default = 1.0, min = 0, min_exclusive = true,
-                  desc = "Main control of sharpening strength [>0]", lines = { 9 } },
-                { name = "taps", is_int = true, default = 2, min = 1, max = 4, desc = "Tap count [1, 4]", lines = { 10 } },
+                {
+                    name = "curve_height",
+                    is_int = false,
+                    default = 1.0,
+                    min = 0,
+                    min_exclusive = true,
+                    desc = "Main control of sharpening strength [>0]",
+                    lines = { 9 },
+                },
+                {
+                    name = "taps",
+                    is_int = true,
+                    default = 2,
+                    min = 1,
+                    max = 4,
+                    desc = "Tap count [1, 4]",
+                    lines = { 10 },
+                },
                 { name = "bias", is_int = false, default = -0.25, lines = { 11 } },
                 { name = "tiny", is_int = false, default = 0.001, lines = { 12 } },
                 { name = "shared_amount", is_int = false, default = 0.5, lines = { 16, 31 } },
@@ -188,7 +303,11 @@ return {
             params = {
                 { name = "gain", type = "float", min = 0.0, max = 2.0, default = 1.0, line = 1 },
             },
-            auto = none, defines = none, skipped_defines = none, errors = none, requires_gpu_next = false,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
+            errors = none,
+            requires_gpu_next = false,
         },
     },
 
@@ -196,7 +315,9 @@ return {
         loads = { gpu = false, ["gpu-next"] = false },
         parse = {
             params = none,
-            auto = none, defines = none, skipped_defines = none,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
             errors = { { kind = "bad_type", line = 2 } },
             requires_gpu_next = false,
         },
@@ -208,7 +329,9 @@ return {
         loads = { gpu = false, ["gpu-next"] = false },
         parse = {
             params = none,
-            auto = none, defines = none, skipped_defines = none,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
             errors = { { kind = "missing_type", line = 1 } },
             requires_gpu_next = false,
         },
@@ -222,16 +345,30 @@ return {
         loads = { gpu = true, ["gpu-next"] = true },
         parse = {
             params = {
-                { name = "gain", type = "float", desc = "Gain (see //!HOOK docs)", min = 0.0, max = 2.0,
-                  default = 1.0, line = 5 },
+                {
+                    name = "gain",
+                    type = "float",
+                    desc = "Gain (see //!HOOK docs)",
+                    min = 0.0,
+                    max = 2.0,
+                    default = 1.0,
+                    line = 5,
+                },
             },
             auto = none,
             defines = {
                 { name = "strength", is_int = false, default = 0.5, min = 0, max = 1, desc = "[0, 1]", lines = { 16 } },
                 { name = "lo_only", is_int = false, default = 0.2, min = 0.1, desc = "[>=0.1]", lines = { 17 } },
                 { name = "hi_only", is_int = true, default = 4, max = 8, desc = "[<=8]", lines = { 18 } },
-                { name = "hi_strict", is_int = false, default = 0.9, max = 1, max_exclusive = true, desc = "[<1]",
-                  lines = { 19 } },
+                {
+                    name = "hi_strict",
+                    is_int = false,
+                    default = 0.9,
+                    max = 1,
+                    max_exclusive = true,
+                    desc = "[<1]",
+                    lines = { 19 },
+                },
             },
             skipped_defines = {
                 { name = "Eps", reason = "constant", line = 20 },
@@ -251,7 +388,9 @@ return {
                 { name = "f", type = "float", default = 0.5, line = 25 },
                 { name = "ok", type = "float", default = 0.75, line = 33 },
             },
-            auto = none, defines = none, skipped_defines = none,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
             errors = {
                 { kind = "bad_value", line = 5 },
                 { kind = "bad_value", line = 9 },
@@ -274,7 +413,9 @@ return {
             params = {
                 { name = "gain", type = "float", default = 1.0, line = 1 },
             },
-            auto = none, defines = none, skipped_defines = none,
+            auto = none,
+            defines = none,
+            skipped_defines = none,
             errors = { { kind = "trailing_text", line = 4 } },
             requires_gpu_next = false,
         },

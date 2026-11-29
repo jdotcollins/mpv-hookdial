@@ -31,24 +31,28 @@ end
 local PRESETS_FILE = "~~/script-opts/hookdial-presets.json"
 
 local r = reload.new({
-    mp = mp, utils = utils, dir = o.copy_dir, session = utils.getpid(), interval = o.poll_interval,
+    mp = mp,
+    utils = utils,
+    dir = o.copy_dir,
+    session = utils.getpid(),
+    interval = o.poll_interval,
 })
 
 local state = {
-    m = nil,          -- the model; nil until the first load
-    shaders = {},     -- { path, source, text, loaded } per glsl-shaders entry; loaded = text mpv has
-    baseline = {},    -- the user's own glsl-shader-opts entries
-    written = nil,    -- the glsl-shader-opts string hookdial last set
-    ours = {},        -- hookdial's own entries in that string
-    opts_seen = nil,  -- the property value the baseline was last computed from
-    status = {},      -- source -> { status, message }, survives rebuilds
+    m = nil, -- the model; nil until the first load
+    shaders = {}, -- { path, source, text, loaded } per glsl-shaders entry; loaded = text mpv has
+    baseline = {}, -- the user's own glsl-shader-opts entries
+    written = nil, -- the glsl-shader-opts string hookdial last set
+    ours = {}, -- hookdial's own entries in that string
+    opts_seen = nil, -- the property value the baseline was last computed from
+    status = {}, -- source -> { status, message }, survives rebuilds
     selected = 1,
     selected_id = nil,
     footer_error = nil,
-    debounce = {},    -- shader index -> { timer, opts, rewrite, ids }
-    store = nil,      -- presets store, read on first use
-    console = false,  -- the console is asking something; the menu reopens when it closes
-    early = {},       -- vo/ error messages logged before the first load; nil after it
+    debounce = {}, -- shader index -> { timer, opts, rewrite, ids }
+    store = nil, -- presets store, read on first use
+    console = false, -- the console is asking something; the menu reopens when it closes
+    early = {}, -- vo/ error messages logged before the first load; nil after it
 }
 
 local ui
@@ -142,8 +146,12 @@ local function error_shaders()
     local list = {}
     for i, sh in ipairs(state.shaders) do
         local text = sh.loaded or sh.text
-        list[i] = { name = opts.shader_name(sh.path), source = sh.source, text = text,
-                    parse = text and params.parse(text) or { params = {}, defines = {}, errors = {} } }
+        list[i] = {
+            name = opts.shader_name(sh.path),
+            source = sh.source,
+            text = text,
+            parse = text and params.parse(text) or { params = {}, defines = {}, errors = {} },
+        }
     end
     return list
 end
@@ -300,7 +308,9 @@ local function rebuild()
         if values and sh.text then
             -- A param whose value the user set anew in glsl-shader-opts takes the user's value.
             for name in pairs(values.params) do
-                if opts.effective(state.baseline, values.name, name) ~= opts.effective(old_baseline, values.name, name) then
+                if
+                    opts.effective(state.baseline, values.name, name) ~= opts.effective(old_baseline, values.name, name)
+                then
                     values.params[name] = nil
                 end
             end
@@ -535,8 +545,10 @@ local function preset_save()
                 mp.osd_message("hookdial: " .. tostring(err):gsub("^.-:%d+: ", ""))
             else
                 local saved, serr = save_store()
-                mp.osd_message(saved and ("hookdial: saved preset " .. text:match("^%s*(.-)%s*$"))
-                    or ("hookdial: cannot write presets: " .. tostring(serr)))
+                mp.osd_message(
+                    saved and ("hookdial: saved preset " .. text:match("^%s*(.-)%s*$"))
+                        or ("hookdial: cannot write presets: " .. tostring(serr))
+                )
             end
             input.terminate()
         end,

@@ -7,7 +7,14 @@ return function(t)
         params = {
             gain = { name = "gain", type = "float", min = 0.0, max = 2.0, default = 1.0 },
             levels = { name = "levels", type = "int", min = 2, max = 64, default = 16 },
-            curve = { name = "curve", type = "int", enum = { "LINEAR", "SOFT", "HARD" }, min = 0, max = 2, default = 0 },
+            curve = {
+                name = "curve",
+                type = "int",
+                enum = { "LINEAR", "SOFT", "HARD" },
+                min = 0,
+                max = 2,
+                default = 0,
+            },
         },
         defines = {
             curve_height = { name = "curve_height", is_int = false, default = 1.0, min = 0, min_exclusive = true },
@@ -119,8 +126,10 @@ return function(t)
         presets.put(s, "other", "q", values())
         local back, warnings = presets.from_table(presets.to_table(s))
         t.eq(warnings, {})
-        t.eq(presets.fit(presets.get(back, "sh", "p"), schema),
-            values({ gain = 0.5, curve = "HARD" }, { taps = 2, curve_height = 0.75 }))
+        t.eq(
+            presets.fit(presets.get(back, "sh", "p"), schema),
+            values({ gain = 0.5, curve = "HARD" }, { taps = 2, curve_height = 0.75 })
+        )
         t.eq(presets.get(back, "other", "q"), values())
     end)
 
@@ -184,9 +193,11 @@ return function(t)
         local s, w = presets.from_table({
             version = 1,
             presets = {
-                sh = { p = { params = { gain = "0.5", on = true, t = {} }, defines = {} },
-                       ["   "] = { params = {}, defines = {} },
-                       q = { params = "x", defines = {} } },
+                sh = {
+                    p = { params = { gain = "0.5", on = true, t = {} }, defines = {} },
+                    ["   "] = { params = {}, defines = {} },
+                    q = { params = "x", defines = {} },
+                },
                 [1] = { p = { params = {}, defines = {} } },
             },
         })
@@ -219,19 +230,15 @@ return function(t)
     end)
 
     t.test("fit clamps numbers, rounds integer types, keeps valid values", function()
-        local fitted, skipped = presets.fit(
-            values({ gain = 5, levels = 10.6, curve = "HARD" }, { taps = 0, curve_height = 0.5 }),
-            schema
-        )
+        local fitted, skipped =
+            presets.fit(values({ gain = 5, levels = 10.6, curve = "HARD" }, { taps = 0, curve_height = 0.5 }), schema)
         t.eq(fitted, values({ gain = 2.0, levels = 11, curve = "HARD" }, { taps = 1, curve_height = 0.5 }))
         t.eq(skipped, {})
     end)
 
     t.test("fit drops unknown names and bad values", function()
-        local fitted, skipped = presets.fit(
-            values({ gone = 1, gain = "loud", curve = "NOPE" }, { missing = 2 }),
-            schema
-        )
+        local fitted, skipped =
+            presets.fit(values({ gone = 1, gain = "loud", curve = "NOPE" }, { missing = 2 }), schema)
         t.eq(fitted, values())
         t.eq(sorted_skips(skipped), {
             { kind = "define", name = "missing", reason = "unknown" },

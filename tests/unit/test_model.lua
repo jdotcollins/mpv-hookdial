@@ -3,8 +3,11 @@ local model = require("model")
 
 return function(t)
     local function shader(name)
-        return { path = "C:/s/" .. name .. ".glsl", source = "C:/s/" .. name .. ".glsl",
-                 text = t.fixture("shaders/" .. name .. ".glsl") }
+        return {
+            path = "C:/s/" .. name .. ".glsl",
+            source = "C:/s/" .. name .. ".glsl",
+            text = t.fixture("shaders/" .. name .. ".glsl"),
+        }
     end
 
     local function load(names, config, baseline)
@@ -41,8 +44,10 @@ return function(t)
         t.eq(s.kind, "shader")
         t.eq(s.label, "params_mixed")
         local g = row(m, "1/p/gain")
-        t.eq({ g.kind, g.shader, g.name, g.label, g.value_text, g.fraction, g.desc, g.changed, g.selectable },
-            { "param", 1, "gain", "gain", "1.000", 0.5, "Output gain", false, true })
+        t.eq(
+            { g.kind, g.shader, g.name, g.label, g.value_text, g.fraction, g.desc, g.changed, g.selectable },
+            { "param", 1, "gain", "gain", "1.000", 0.5, "Output gain", false, true }
+        )
     end)
 
     t.test("rows: enum and int values", function()
@@ -61,11 +66,15 @@ return function(t)
     end)
 
     t.test("defines are shown for shaders without params, or always", function()
-        t.eq(ids(load({ "defines_only" })),
-            { "1", "1/d/curve_height", "1/d/taps", "1/d/bias", "1/d/tiny", "1/d/shared_amount" })
+        t.eq(
+            ids(load({ "defines_only" })),
+            { "1", "1/d/curve_height", "1/d/taps", "1/d/bias", "1/d/tiny", "1/d/shared_amount" }
+        )
         t.eq(ids(load({ "mixed" })), { "1", "1/p/gain" })
-        t.eq(ids(load({ "mixed" }, { defines = "always", vo = "gpu-next" })),
-            { "1", "1/p/gain", "1/d/strength", "1/d/lo_only", "1/d/hi_only", "1/d/hi_strict" })
+        t.eq(
+            ids(load({ "mixed" }, { defines = "always", vo = "gpu-next" })),
+            { "1", "1/p/gain", "1/d/strength", "1/d/lo_only", "1/d/hi_only", "1/d/hi_strict" }
+        )
         t.eq(ids(load({ "defines_only" }, { defines = "never", vo = "gpu-next" }))[2], "1/m/1")
     end)
 
@@ -94,8 +103,16 @@ return function(t)
         local m = model.new({ defines = "auto", vo = "gpu-next" })
         m:load({
             { path = "a/x.glsl", source = "a/x.glsl", text = nil },
-            { path = "b/param_float.glsl", source = "b/param_float.glsl", text = t.fixture("shaders/param_float.glsl") },
-            { path = "c/param_float.glsl", source = "c/param_float.glsl", text = t.fixture("shaders/param_float.glsl") },
+            {
+                path = "b/param_float.glsl",
+                source = "b/param_float.glsl",
+                text = t.fixture("shaders/param_float.glsl"),
+            },
+            {
+                path = "c/param_float.glsl",
+                source = "c/param_float.glsl",
+                text = t.fixture("shaders/param_float.glsl"),
+            },
         }, {})
         t.ok(row(m, "1/m/1").message:find("cannot read a/x.glsl", 1, true))
         t.eq(row(m, "2").status, "ambiguous")
@@ -198,7 +215,10 @@ return function(t)
         t.eq(m:opts_entries(), {})
         m:set("1/p/gain", 0.5)
         m:set("2/p/curve", "SOFT")
-        t.eq(m:opts_entries(), { { key = "param_float/gain", value = "0.5" }, { key = "param_enum_int/curve", value = "SOFT" } })
+        t.eq(
+            m:opts_entries(),
+            { { key = "param_float/gain", value = "0.5" }, { key = "param_enum_int/curve", value = "SOFT" } }
+        )
     end)
 
     t.test("the user's own glsl-shader-opts set the default", function()
@@ -249,7 +269,10 @@ return function(t)
 
     t.test("next_selectable skips message rows and clamps at the ends", function()
         local rows = {
-            { selectable = true }, { selectable = false }, { selectable = true }, { selectable = true },
+            { selectable = true },
+            { selectable = false },
+            { selectable = true },
+            { selectable = true },
         }
         t.eq(model.next_selectable(rows, 1, 1), 3)
         t.eq(model.next_selectable(rows, 3, -1), 1)

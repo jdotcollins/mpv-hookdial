@@ -1,0 +1,54 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-linux:
+    name: unit tests (Ubuntu, distro mpv)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mpv
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv
+      - run: mpv --version | head -n 1
+      - name: Unit tests
+        run: MPV=mpv tests/run.sh
+
+  unit-windows:
+    name: unit tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mpv
+        shell: pwsh
+        run: |
+          choco install mpv --no-progress -y
+          $mpv = Get-ChildItem -Path "$env:ProgramData\chocolatey\lib" -Recurse -Filter mpv.com | Select-Object -First 1
+          if (-not $mpv) { Write-Error "mpv.com not found after install"; exit 1 }
+          "MPV=$($mpv.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $mpv.FullName --version | Select-Object -First 1
+      - name: Unit tests
+        shell: pwsh
+        run: tests/run.ps1 -Mpv $env:MPV
+
+  lint:
+    name: luacheck and stylua
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install luacheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lua-check
+      - name: luacheck
+        run: luacheck hookdial tests
+      - name: stylua
+        uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: 2.0.2
+          args: --check hookdial tests
