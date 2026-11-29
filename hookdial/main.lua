@@ -587,6 +587,35 @@ local function preset_load()
     })
 end
 
+local function preset_delete()
+    local row = selected_row()
+    if not row or not row.shader then
+        return
+    end
+    local name = opts.shader_name(state.shaders[row.shader].path)
+    local names = presets.names(load_store(), name)
+    if #names == 0 then
+        mp.osd_message("hookdial: no presets for " .. name)
+        return
+    end
+    close_menu()
+    state.console = true
+    input.select({
+        prompt = "Delete preset for " .. name .. ":",
+        items = names,
+        submit = function(index)
+            if presets.remove(state.store, name, names[index]) then
+                local saved, serr = save_store()
+                mp.osd_message(
+                    saved and ("hookdial: deleted preset " .. names[index])
+                        or ("hookdial: cannot write presets: " .. tostring(serr))
+                )
+            end
+        end,
+        closed = reopen,
+    })
+end
+
 -- True when glsl-shaders no longer matches what the model was built from.
 local function stale()
     if not state.m then
@@ -666,6 +695,7 @@ local actions = {
     enter_value = enter_value,
     preset_save = preset_save,
     preset_load = preset_load,
+    preset_delete = preset_delete,
     toggle_watch = function()
         set_watch(not r:is_watching())
     end,

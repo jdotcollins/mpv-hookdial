@@ -18,6 +18,11 @@ rough edges; [issues](https://github.com/jdotcollins/mpv-hookdial/issues) are we
 - Hot reload: edit a shader in your editor, save, see the result.
 - Per-shader presets, and compile errors shown on screen with the line in your file.
 
+Known limitations are listed in the [manual](docs/manual.md#limitations). The one most
+likely to surprise you: an input.conf binding that toggles a shader by its path
+(`change-list glsl-shaders toggle ~~/shaders/x.glsl`) stops working for that shader once
+hookdial has loaded a tuned copy of it, after a `#define` change or a hot reload.
+
 The design and every module interface are in [docs/spec.md](docs/spec.md).
 
 ## Development

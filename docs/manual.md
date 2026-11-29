@@ -46,7 +46,7 @@ takes over these keys:
 | Enter | Type an exact value |
 | r | Reset the selected value (on a shader's name: every value of that shader) |
 | R | Reset every value of the selected row's shader |
-| s, l | Save or load a preset for the selected row's shader |
+| s, l, d | Save, load or delete a preset for the selected row's shader |
 | w | Hot reload on or off |
 | Esc | Close |
 
@@ -56,6 +56,7 @@ Each shader in `glsl-shaders` gets a row with its name, followed by its values:
   bounds have no bar.
 - A changed value is shown in the accent colour; a value waiting to be applied (see
   "recompiling values" below) is dimmed.
+- A name or message too long for the panel is shortened with an ellipsis.
 - The description of the selected value is shown under the list. For `#define` values that
   is the comment after the value.
 - Problems are shown in the warning colour on the shader's row and under it:
@@ -103,7 +104,8 @@ compile, the error and its line show in the menu; fix and save again.
 ## Presets
 
 **s** saves the current values of the selected row's shader under a name you type; **l**
-lists that shader's presets to load one. Presets are stored by shader file name in
+lists that shader's presets to load one; **d** lists them to delete one (there is no
+undo). Presets are stored by shader file name in
 `~~/script-opts/hookdial-presets.json`, so they follow a shader that moves to another folder.
 Values a newer version of the shader no longer has are skipped, and values outside new
 bounds are clamped.

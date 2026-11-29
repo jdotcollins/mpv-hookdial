@@ -271,7 +271,7 @@ local function on_action(action)
         mp.osd_message("hookdial demo closed — Alt+h reopens", 2)
         return
     else
-        -- enter_value, preset_save, preset_load, toggle_watch: main's job in the real
+        -- enter_value, preset_save, preset_load, preset_delete, toggle_watch: main's job in the real
         -- script (task 8); the demo only says so.
         state.footer = action.type .. ": handled by main.lua (task 8) — this is a stub"
     end

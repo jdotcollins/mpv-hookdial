@@ -256,14 +256,14 @@ return function(t)
         for _ in pairs(mp.bound) do
             names = names + 1
         end
-        t.eq(names, 19)
+        t.eq(names, 20)
         adapter:close()
         t.eq(adapter:is_open(), false)
         local unbound = 0
         for _ in pairs(mp.unbound) do
             unbound = unbound + 1
         end
-        t.eq(unbound, 19)
+        t.eq(unbound, 20)
         local left = 0
         for _ in pairs(mp.bound) do
             left = left + 1
@@ -301,6 +301,7 @@ return function(t)
         mp.bound["hookdial-enter-value"].fn()
         mp.bound["hookdial-preset-save"].fn()
         mp.bound["hookdial-preset-load"].fn()
+        mp.bound["hookdial-preset-delete"].fn()
         mp.bound["hookdial-toggle-watch"].fn()
         mp.bound["hookdial-close"].fn()
         t.eq(actions, {
@@ -321,6 +322,7 @@ return function(t)
             { type = "enter_value" },
             { type = "preset_save" },
             { type = "preset_load" },
+            { type = "preset_delete" },
             { type = "toggle_watch" },
             { type = "close" },
         })
@@ -363,7 +365,7 @@ return function(t)
         for _ in pairs(mp.bound) do
             names = names + 1
         end
-        t.eq(names, 19, "bindings are not duplicated")
+        t.eq(names, 20, "bindings are not duplicated")
         adapter:close()
         local left = 0
         for _ in pairs(mp.bound) do
@@ -404,6 +406,52 @@ return function(t)
         local out = ui.render(view(r, 1), with_layout({ first = 1 }))
         local _, n = out:gsub("line 3: boom", "")
         t.eq(n, 1)
+    end)
+
+    t.test("fit leaves short text alone and shortens long text with an ellipsis", function()
+        t.eq(ui.fit("gain", 200, 22), "gain")
+        local long = string.rep("Sharpness of the luma edges ", 4)
+        local s = ui.fit(long, 200, 22)
+        t.ok(#s < #long)
+        t.eq(s:sub(-3), "\226\128\166")
+        t.ok(ui.measure(s, 22) <= 200, "the shortened text fits")
+        t.ok(not s:find(" \226\128\166", 1, true), "no space before the ellipsis")
+        t.eq(ui.fit(long, 5, 22), "", "nothing when not even the ellipsis fits")
+    end)
+
+    t.test("fit never splits a UTF-8 sequence", function()
+        local s = ui.fit(string.rep("\195\169", 40), 100, 22) -- 40 x U+00E9
+        t.ok(#s > 3)
+        local body = s:sub(1, -4)
+        t.eq(#body % 2, 0)
+        t.eq(body, string.rep("\195\169", #body / 2))
+    end)
+
+    t.test("a long label is shortened to stop before the bar", function()
+        local r = rows(2)
+        r[1].label = "an extremely long parameter label that would run under the slider bar"
+        local out = ui.render(view(r, 2), with_layout({ first = 1 }))
+        t.ok(not out:find(r[1].label, 1, true))
+        t.ok(out:find("an extremely", 1, true))
+        t.ok(out:find("\226\128\166", 1, true))
+    end)
+
+    t.test("a long shader message is shortened to the panel", function()
+        local r = {
+            {
+                id = "1",
+                kind = "shader",
+                shader = 1,
+                label = "sh",
+                status = "failed",
+                message = string.rep("compile error detail ", 20),
+                selectable = true,
+            },
+        }
+        local out = ui.render(view(r, 1), with_layout({ first = 1 }))
+        t.ok(out:find("compile error detail", 1, true))
+        t.ok(not out:find(r[1].message, 1, true))
+        t.ok(out:find("\226\128\166", 1, true))
     end)
 
     t.test("adapter falls back to 1280x720 when the OSD has no size yet", function()

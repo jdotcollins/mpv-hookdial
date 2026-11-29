@@ -3,6 +3,8 @@
 -- Pure parts (no mp, io, os), tested headless by tests/unit/test_ui_osd.lua:
 --   M.window(count, selected, max_rows, first) -> first, last
 --   M.render(view, layout) -> ASS text
+--   M.measure(s, size) -> estimated width in pixels at font size `size`
+--   M.fit(s, max_w, size) -> s, or s shortened with an ellipsis to fit max_w pixels
 -- The adapter M.new({ mp, options, on_action }) owns one ass-events overlay, the forced
 -- key bindings and the resize handling. It never changes state; main owns the selection.
 
@@ -41,6 +43,57 @@ local ESCAPE = {
 
 local function esc(s)
     return (tostring(s):gsub("[\\{}\n]", ESCAPE))
+end
+
+-- Text width by estimate: libass gives a script no font metrics, so each character gets a
+-- rough advance in ems for a proportional sans-serif (mpv's default OSD font). Wide letters
+-- and capitals count more, narrow ones less; the estimate errs wide so text rarely reaches
+-- the \clip, which stays as a backstop.
+local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
+local ELLIPSIS = "\226\128\166" -- U+2026
+local ELLIPSIS_EM = 0.9
+
+local function em_width(ch)
+    if #ch > 1 then
+        return 0.65
+    elseif ch:find("[mwMW@%%]") then
+        return 0.88
+    elseif ch:find("[iljtfrI1!|.,:;' ()%[%]]") then
+        return 0.34
+    elseif ch:find("[%u%d_]") then
+        return 0.66
+    end
+    return 0.56
+end
+
+function M.measure(s, size)
+    local em = 0
+    for ch in tostring(s or ""):gmatch(UTF8_CHAR) do
+        em = em + em_width(ch)
+    end
+    return em * size
+end
+
+-- s unchanged when it fits max_w; otherwise the longest prefix that fits with a trailing
+-- ellipsis (never splitting a UTF-8 sequence), or "" when not even the ellipsis fits.
+function M.fit(s, max_w, size)
+    s = tostring(s or "")
+    if M.measure(s, size) <= max_w then
+        return s
+    end
+    local budget = max_w / size - ELLIPSIS_EM
+    if budget < 0 then
+        return ""
+    end
+    local used, cut = 0, 0
+    for pos, ch in s:gmatch("()(" .. UTF8_CHAR .. ")") do
+        used = used + em_width(ch)
+        if used > budget then
+            break
+        end
+        cut = pos + #ch - 1
+    end
+    return (s:sub(1, cut):gsub("%s+$", "")) .. ELLIPSIS
 end
 
 -- Visible row range. Keeps the previous first (nil on open) while the selection is inside
@@ -121,10 +174,15 @@ function M.render(view, layout)
         return string.format("\\clip(0,0,%d,%d)", w or (panel_w - math.floor(pad / 2)), height)
     end
 
-    local function text(x, y, size, col, bold, s)
+    -- Width available to a line of text that starts at pad and is clipped by clip().
+    local text_w = panel_w - pad - math.floor(pad / 2)
+
+    -- Bold text is measured about 6% wider. keep = true skips the ellipsis (fixed text whose
+    -- real width is known to fit; the estimate errs wide), leaving only the clip.
+    local function text(x, y, size, col, bold, s, keep)
         out[#out + 1] = tag(
             string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b%d\\1c&H%s&", x, y, size, bold and 1 or 0, col) .. clip()
-        ) .. esc(s)
+        ) .. esc(keep and s or M.fit(s, text_w, bold and size * 1.06 or size))
     end
 
     -- Panel and title.
@@ -148,14 +206,16 @@ function M.render(view, layout)
         elseif row.kind == "shader" then
             local col = warned and COLOR.warning or COLOR.bright
             local line = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b1\\1c&H%s&", pad, y, fs, col) .. clip())
-                .. esc(row.label or "")
+                .. esc(M.fit(row.label or "", text_w, fs * 1.06))
             local nxt = rows[i + 1]
             local repeated = nxt and nxt.kind == "message" and nxt.shader == row.shader
             if row.message and not repeated then
-                line = line
-                    .. tag(string.format("\\fs%d\\b0\\1c&H%s&", small_fs, COLOR.dim))
-                    .. "  "
-                    .. esc(row.message)
+                -- The inline message gets what is left of the line after the label.
+                local left = text_w - M.measure(M.fit(row.label or "", text_w, fs * 1.06), fs * 1.06)
+                local msg = M.fit(row.message, left - M.measure("  ", small_fs), small_fs)
+                if msg ~= "" then
+                    line = line .. tag(string.format("\\fs%d\\b0\\1c&H%s&", small_fs, COLOR.dim)) .. "  " .. esc(msg)
+                end
             end
             out[#out + 1] = line
             rect(pad, rows_y + k * row_h + row_h - 2, panel_w - 2 * pad, 1, COLOR.rule, COLOR.rule_a)
@@ -167,7 +227,9 @@ function M.render(view, layout)
             local label_end = (row.fraction ~= nil and bar_x0 or value_x - value_w) - math.floor(pad / 2)
             out[#out + 1] = tag(
                 string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b0\\1c&H%s&", pad, y, fs, label_col) .. clip(label_end)
-            ) .. esc((selected and "» " or "") .. (row.label or row.name or ""))
+            ) .. esc(
+                M.fit((selected and "» " or "") .. (row.label or row.name or ""), label_end - pad, fs)
+            )
 
             local value_col = warned and COLOR.warning
                 or (row.pending and COLOR.dim or (row.changed and COLOR.accent or COLOR.bright))
@@ -196,8 +258,8 @@ function M.render(view, layout)
         fy = fy + line_h
     end
     -- Two short lines, so the hints fit the narrowest panel.
-    text(pad, fy, small_fs, COLOR.dim, false, "Up/Down move  Left/Right adjust (Shift, Ctrl)")
-    text(pad, fy + line_h, small_fs, COLOR.dim, false, "Enter value  r reset  s/l presets  w watch  Esc close")
+    text(pad, fy, small_fs, COLOR.dim, false, "Up/Down move  Left/Right adjust (Shift, Ctrl)", true)
+    text(pad, fy + line_h, small_fs, COLOR.dim, false, "Enter value  r reset  s/l/d presets  w watch  Esc close", true)
     if (view.footer or "") ~= "" then
         text(pad, fy + 2 * line_h, small_fs, COLOR.text, false, view.footer)
     end
@@ -233,6 +295,7 @@ local function bindings(self)
         { "Enter", "hookdial-enter-value", send({ type = "enter_value" }), false },
         { "s", "hookdial-preset-save", send({ type = "preset_save" }), false },
         { "l", "hookdial-preset-load", send({ type = "preset_load" }), false },
+        { "d", "hookdial-preset-delete", send({ type = "preset_delete" }), false },
         { "w", "hookdial-toggle-watch", send({ type = "toggle_watch" }), false },
         { "ESC", "hookdial-close", send({ type = "close" }), false },
     }
