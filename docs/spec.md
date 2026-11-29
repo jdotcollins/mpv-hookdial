@@ -396,17 +396,26 @@ Only the shaderc format (`input:N:`) is verified (Windows, d3d11, both renderers
 drivers print their own formats (`0:N(c): error`, `0(N) : error`); recognise those best
 effort, untested until someone sends a log. The compute-pass dump header is unverified.
 
-`main` subscribes with `mp.enable_messages("warn")` and the `log-message` event.
+`main` subscribes with `mp.enable_messages("error")` and the `log-message` event, feeds only
+`vo/...` prefixes, and calls `flush()` 100 ms after the last one.
 
 ### 5.6 reload (mpv) — task 8, Claude
 
 ```lua
-local r = reload.new({ mp = mp, utils = utils, dir = path, session = pid })
-r:copy(source, text) -> path        -- writes <dir>/<basename without ext>.hd<session>x<gen>
-r:swap(index, path)                 -- replaces entry index of glsl-shaders with path
+local r = reload.new({ mp = mp, utils = utils, dir = path, session = pid, interval = s })
+                                    -- dir nil or "" = reload.temp_dir(); interval = poll_interval
+r:read(path) -> text|nil            -- whole file, after expand-path (~~ etc.)
+r:copy(source, text) -> path|nil, err  -- writes <dir>/<basename without ext>.hd<session>x<gen>
+r:swap(index, path, old) -> bool    -- replaces entry index of glsl-shaders with path; when old is
+                                    -- given and entry index is not old, the entry equal to old;
+                                    -- false when there is none. A copy that leaves the list is deleted.
+r:caused(list) -> bool              -- list is one of the last 8 lists swap set
 r:source_of(path) -> path           -- the real file behind a hookdial copy; identity otherwise
 r:is_ours(path) -> bool
-r:watch(sources, on_change)         -- poll every poll_interval; on_change(i, text)
+r:watch(sources, on_change)         -- sources = { { source, text } }; poll every interval; on_change(i, text)
+r:poll()                            -- one polling step (the timer calls it; tests call it directly)
+r:loaded(i, text)                   -- the text last loaded for watched entry i (after a forced reload)
+r:is_watching() -> bool
 r:unwatch()
 r:cleanup()                         -- delete this session's copies, and others older than 24 h
 ```
@@ -529,6 +538,13 @@ Behaviour:
   over an existing file).
 - On `shutdown`: `r:cleanup()`. hookdial does not put original paths back into
   `glsl-shaders`, because mpv would serve their cached old text.
+- Values survive a rebuild (menu reopened, list or renderer changed): before rebuilding,
+  `main` keeps `m:values(i)` per source file and re-applies them through `presets.fit`,
+  except params the user's own `glsl-shader-opts` now set. Error statuses are kept per
+  source file and cleared when that shader is swapped.
+- `vo/...` error messages logged before the first load (up to 2000) are kept and fed to the
+  collector right after it, so errors from mpv's start show on the right shader. Later
+  events with no shader show in the footer.
 
 ## 6. Files hookdial writes
 

@@ -1,0 +1,178 @@
+-- Tests for hookdial/reload.lua (docs/spec.md section 5.6). Uses the real mp inside mpv and
+-- writes files only under tests/tmp.
+local reload = require("reload")
+local opts = require("opts")
+local mp = require("mp")
+local utils = require("mp.utils")
+
+return function(t)
+    local dir = t.root .. "/tests/tmp"
+
+    local function write(path, text)
+        local f = assert(io.open(path, "wb"))
+        f:write(text)
+        f:close()
+    end
+
+    local function read(path)
+        local f = io.open(path, "rb")
+        if not f then
+            return nil
+        end
+        local s = f:read("*a")
+        f:close()
+        return s
+    end
+
+    local function new(extra)
+        local cfg = { mp = mp, utils = utils, dir = dir, session = 4242 }
+        for k, v in pairs(extra or {}) do
+            cfg[k] = v
+        end
+        return reload.new(cfg)
+    end
+
+    t.test("temp_dir has no trailing separator", function()
+        local d = reload.temp_dir()
+        t.ok(d ~= "" and not d:find("[/\\]$"), d)
+    end)
+
+    t.test("copy keeps every byte and the shader name mpv scopes by", function()
+        local r = new()
+        local text = t.fixture("shaders/param_float_crlf.glsl")
+        local path = r:copy("C:/shaders/param_float_crlf.glsl", text)
+        t.eq(path, dir .. "/param_float_crlf.hd4242x1")
+        t.eq(read(path), text)
+        t.eq(r:copy("x/y.glsl", "a"), dir .. "/y.hd4242x2", "generation counts up")
+        for _, src in ipairs({ "a/param_float.glsl", "a/b.c.glsl", "a/noext", "a/.hidden", "a/.hidden.glsl", "a\\win.hook" }) do
+            local p = r:copy(src, "")
+            t.eq(opts.shader_name(p), opts.shader_name(src), src)
+        end
+        r:cleanup()
+    end)
+
+    t.test("source_of and is_ours", function()
+        local r = new()
+        local p = r:copy("~~/shaders/k.glsl", "x")
+        t.eq(r:source_of(p), "~~/shaders/k.glsl")
+        t.eq(r:is_ours(p), true)
+        t.eq(r:source_of("other.glsl"), "other.glsl")
+        t.eq(r:is_ours("other.glsl"), false)
+        r:cleanup()
+    end)
+
+    t.test("swap replaces one entry, records it and deletes the copy it replaces", function()
+        local r = new()
+        mp.set_property_native("glsl-shaders", { "a.glsl", "b.glsl" })
+        local p1 = r:copy("b.glsl", "one")
+        t.eq(r:swap(2, p1), true)
+        t.eq(mp.get_property_native("glsl-shaders"), { "a.glsl", p1 })
+        t.eq(r:caused({ "a.glsl", p1 }), true)
+        t.eq(r:caused({ "a.glsl", "b.glsl" }), false)
+        local p2 = r:copy("b.glsl", "two")
+        r:swap(2, p2, p1)
+        t.eq(read(p1), nil, "replaced copy deleted")
+        t.eq(r:is_ours(p1), false)
+        t.eq(read(p2), "two")
+        mp.set_property_native("glsl-shaders", {})
+        r:cleanup()
+    end)
+
+    t.test("swap follows old when the list moved, and fails when old is gone", function()
+        local r = new()
+        mp.set_property_native("glsl-shaders", { "new.glsl", "a.glsl", "b.glsl" })
+        local p = r:copy("b.glsl", "x")
+        t.eq(r:swap(2, p, "b.glsl"), true)
+        t.eq(mp.get_property_native("glsl-shaders"), { "new.glsl", "a.glsl", p })
+        t.eq(r:swap(1, p, "gone.glsl"), false)
+        t.eq(r:swap(9, p), false)
+        mp.set_property_native("glsl-shaders", {})
+        r:cleanup()
+    end)
+
+    t.test("poll waits for one stable poll, then reports changed text once", function()
+        local r = new()
+        local src = dir .. "/watched.glsl"
+        write(src, "v1")
+        local calls = {}
+        r:watch({ { source = src, text = "v1" } }, function(i, text)
+            calls[#calls + 1] = { i, text }
+        end)
+        t.eq(r:is_watching(), true)
+        r:poll()
+        t.eq(calls, {}, "nothing changed")
+        write(src, "v2 longer")
+        r:poll()
+        t.eq(calls, {}, "first poll after a change only notes it")
+        r:poll()
+        t.eq(calls, { { 1, "v2 longer" } })
+        r:poll()
+        t.eq(#calls, 1, "reported once")
+        os.remove(src)
+        r:poll()
+        t.eq(#calls, 1, "a missing file is skipped")
+        write(src, "v2 longer")
+        r:poll()
+        r:poll()
+        t.eq(#calls, 1, "same text as last loaded is not reported")
+        r:unwatch()
+        t.eq(r:is_watching(), false)
+        os.remove(src)
+    end)
+
+    t.test("on_change may unwatch during a poll", function()
+        local r = new()
+        local a, b = dir .. "/wa.glsl", dir .. "/wb.glsl"
+        write(a, "a")
+        write(b, "b")
+        local n = 0
+        r:watch({ { source = a, text = "a" }, { source = b, text = "b" } }, function()
+            n = n + 1
+            r:unwatch()
+        end)
+        write(a, "a2!")
+        write(b, "b2!")
+        r:poll()
+        r:poll()
+        t.eq(n, 1)
+        os.remove(a)
+        os.remove(b)
+    end)
+
+    t.test("loaded updates the text a poll compares with", function()
+        local r = new()
+        local src = dir .. "/loaded.glsl"
+        write(src, "v1")
+        local n = 0
+        r:watch({ { source = src, text = "v1" } }, function()
+            n = n + 1
+        end)
+        write(src, "v2!")
+        r:loaded(1, "v2!")
+        r:poll()
+        r:poll()
+        t.eq(n, 0)
+        r:unwatch()
+        os.remove(src)
+    end)
+
+    t.test("cleanup removes this session's copies and stale ones, nothing else", function()
+        local r = new({ now = function() return os.time() + 2 * 24 * 3600 end })
+        local mine = r:copy("s.glsl", "x")
+        write(dir .. "/old.hd99x3", "x") -- another session, stale by the fake clock
+        write(dir .. "/keep.glsl", "x")
+        write(dir .. "/keep.hd99", "x")
+        r:cleanup()
+        t.eq(read(mine), nil)
+        t.eq(read(dir .. "/old.hd99x3"), nil)
+        t.eq(read(dir .. "/keep.glsl"), "x")
+        t.eq(read(dir .. "/keep.hd99"), "x")
+        os.remove(dir .. "/keep.glsl")
+        os.remove(dir .. "/keep.hd99")
+        local fresh = new()
+        write(dir .. "/young.hd99x1", "x")
+        fresh:cleanup()
+        t.eq(read(dir .. "/young.hd99x1"), "x", "another live session's fresh copy is kept")
+        os.remove(dir .. "/young.hd99x1")
+    end)
+end
