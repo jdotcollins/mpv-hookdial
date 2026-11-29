@@ -338,7 +338,7 @@ local function merge(a, b)
     return { opts = a.opts or b.opts, rewrite = a.rewrite or b.rewrite, recompile = a.recompile or b.recompile }
 end
 
-function M:_assign(i, v, x)
+local function assign(i, v, x)
     if x == nil then
         return nil
     end
@@ -355,7 +355,7 @@ function M:step(id, direction, size)
     if not v then
         return nil
     end
-    return self:_assign(i, v, v.current + direction * (v[size] or v.normal))
+    return assign(i, v, v.current + direction * (v[size] or v.normal))
 end
 
 function M:set(id, value)
@@ -363,13 +363,13 @@ function M:set(id, value)
     if not v then
         return nil
     end
-    return self:_assign(i, v, to_internal(v, value))
+    return assign(i, v, to_internal(v, value))
 end
 
 function M:reset(id)
     local s, v, i = self:_value(id)
     if v then
-        return self:_assign(i, v, v.default)
+        return assign(i, v, v.default)
     end
     if not s then
         return nil
@@ -377,7 +377,7 @@ function M:reset(id)
     local change
     for _, key in ipairs(s.order) do
         local w = s.values[key]
-        change = merge(change, self:_assign(i, w, w.default))
+        change = merge(change, assign(i, w, w.default))
     end
     return change
 end
@@ -404,7 +404,7 @@ function M:apply(i, values)
         for name, value in pairs(values[kind] or {}) do
             local v = s.values[prefix .. name]
             if v then
-                change = merge(change, self:_assign(i, v, to_internal(v, value)))
+                change = merge(change, assign(i, v, to_internal(v, value)))
             end
         end
     end
