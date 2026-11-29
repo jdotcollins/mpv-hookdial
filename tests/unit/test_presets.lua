@@ -110,7 +110,7 @@ return function(t)
         local s = presets.new()
         presets.put(s, "sh", "p", values({ gain = 1e-7 }))
         local back = presets.from_table(presets.to_table(s))
-        t.near(presets.get(back, "sh", "p").params.gain, 1e-7, 1e-15)
+        t.near(presets.fit(presets.get(back, "sh", "p"), schema).params.gain, 1e-7, 1e-15)
     end)
 
     t.test("from_table round-trips to_table", function()
@@ -119,7 +119,8 @@ return function(t)
         presets.put(s, "other", "q", values())
         local back, warnings = presets.from_table(presets.to_table(s))
         t.eq(warnings, {})
-        t.eq(presets.get(back, "sh", "p"), values({ gain = 0.5, curve = "HARD" }, { taps = 2, curve_height = 0.75 }))
+        t.eq(presets.fit(presets.get(back, "sh", "p"), schema),
+            values({ gain = 0.5, curve = "HARD" }, { taps = 2, curve_height = 0.75 }))
         t.eq(presets.get(back, "other", "q"), values())
     end)
 
@@ -166,16 +167,55 @@ return function(t)
         t.eq(#w, 2)
     end)
 
-    t.test("from_table converts numeric strings to numbers and keeps other strings", function()
+    t.test("from_table keeps strings as written; fit converts them where the schema is numeric", function()
         local s = presets.from_table({
             version = 1,
             presets = { sh = { p = { params = { gain = "0.5", curve = "SOFT", n = 3 }, defines = { taps = "2" } } } },
         })
         local v = presets.get(s, "sh", "p")
-        t.eq(v.params.gain, 0.5)
-        t.eq(v.params.curve, "SOFT")
-        t.eq(v.params.n, 3)
-        t.eq(v.defines.taps, 2)
+        t.eq(v.params, { gain = "0.5", curve = "SOFT", n = 3 })
+        t.eq(v.defines.taps, "2")
+        local fitted, skipped = presets.fit(values({ gain = "0.5", curve = "1" }, { taps = "2" }), schema)
+        t.eq(fitted, values({ gain = 0.5, curve = "SOFT" }, { taps = 2 }))
+        t.eq(skipped, {})
+    end)
+
+    t.test("from_table drops a single bad value, a bad name and non-string shader keys", function()
+        local s, w = presets.from_table({
+            version = 1,
+            presets = {
+                sh = { p = { params = { gain = "0.5", on = true, t = {} }, defines = {} },
+                       ["   "] = { params = {}, defines = {} },
+                       q = { params = "x", defines = {} } },
+                [1] = { p = { params = {}, defines = {} } },
+            },
+        })
+        t.eq(presets.get(s, "sh", "p"), values({ gain = "0.5" }, {}))
+        t.eq(presets.names(s, "sh"), { "p" })
+        t.eq(#w, 5, table.concat(w, "; "))
+    end)
+
+    t.test("fit: an ENUM name that looks like a number is matched by name first", function()
+        local sc = { params = { mode = { name = "mode", type = "int", enum = { "1", "2", "3" } } }, defines = {} }
+        t.eq(presets.fit(values({ mode = "2" }, {}), sc), values({ mode = "2" }, {}))
+        t.eq(presets.fit(values({ mode = 2 }, {}), sc), values({ mode = "3" }, {}))
+    end)
+
+    t.test("fit: NaN and infinity are bad values", function()
+        for _, x in ipairs({ "nan", "inf", "-inf", 0 / 0, math.huge }) do
+            local fitted, skipped = presets.fit(values({ gain = x }, {}), schema)
+            t.eq(fitted.params.gain, nil, tostring(x))
+            t.eq(skipped, { { kind = "param", name = "gain", reason = "bad_value" } })
+        end
+    end)
+
+    t.test("get and remove trim the name like put; put raises without a position", function()
+        local s = presets.new()
+        presets.put(s, "sh", " dim ", values({}, {}))
+        t.ok(presets.get(s, "sh", " dim "))
+        t.eq(presets.remove(s, "sh", "dim  "), true)
+        local ok, err = pcall(presets.put, s, "sh", "", values({}, {}))
+        t.eq({ ok, err }, { false, "invalid preset name" })
     end)
 
     t.test("fit clamps numbers, rounds integer types, keeps valid values", function()
