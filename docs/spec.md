@@ -210,9 +210,12 @@ opts.same(a, b) -> bool                     -- entry lists equal after normalize
 The baseline is the user's own `glsl-shader-opts`, kept in hookdial's memory. `main` reads
 it at startup. Because identical keys collapse, mpv's property may not show a user entry
 while hookdial overrides the same key; the copy in memory is what lets a reset bring the
-user's value back. When the property changes, `main` compares `parse_list(new)` with the
-list it last wrote using `opts.same`; if they differ, someone else changed it, and the new
-baseline is the new list minus every entry whose key hookdial currently owns.
+user's value back. Before every write, and when it rebuilds, `main` compares
+`parse_list(current)` with the list it last wrote using `opts.same`; if they differ, someone
+else changed it, and the new baseline is the current list minus the entries hookdial last
+wrote (same key and value). Where one of those hid a user entry with the same key, the
+user's entry is carried over from the old baseline. So hookdial never writes over a change
+made from outside, even with the menu closed.
 
 ### 5.3 model (pure) — task 8, Claude
 
@@ -539,8 +542,12 @@ Behaviour:
 - On `shutdown`: `r:cleanup()`. hookdial does not put original paths back into
   `glsl-shaders`, because mpv would serve their cached old text.
 - Values survive a rebuild (menu reopened, list or renderer changed): before rebuilding,
-  `main` keeps `m:values(i)` per source file and re-applies them through `presets.fit`,
-  except params the user's own `glsl-shader-opts` now set. Error statuses are kept per
+  `main` keeps the values that differ from their default, per source file, and re-applies
+  them through `presets.fit`, except params whose value in the user's own
+  `glsl-shader-opts` changed since. A shader that leaves the list loses its values. Turning
+  watch on and `reload` rebuild first when `glsl-shaders` changed while nothing tracked it.
+- `reload.caused` consumes the list it matches and older ones, so a toggle that recreates
+  an earlier list is seen as a change from outside. Error statuses are kept per
   source file and cleared when that shader is swapped.
 - `vo/...` error messages logged before the first load (up to 2000) are kept and fed to the
   collector right after it, so errors from mpv's start show on the right shader. Later
