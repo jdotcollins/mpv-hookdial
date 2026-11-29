@@ -289,4 +289,14 @@ return function(t)
         m:set("1/p/curve", "LINEAR")
         t.eq(m:opts_entries(), { { key = "param_enum_int/curve", value = "LINEAR" } })
     end)
+
+    t.test("a float with a wide range (fine step of 1 or more) has 0 decimals, not -0", function()
+        local text = "//!PARAM wide\n//!TYPE float\n//!MINIMUM 0.0\n//!MAXIMUM 1000.0\n500.0\n\n"
+            .. "//!HOOK MAIN\n//!BIND HOOKED\nvec4 hook() { return HOOKED_tex(HOOKED_pos) * wide; }\n"
+        local m = model.new({ defines = "auto", vo = "gpu-next" })
+        m:load({ { path = "w.glsl", source = "w.glsl", text = text } }, {})
+        t.eq(row(m, "1/p/wide").value_text, "500")
+        m:step("1/p/wide", 1, "fine")
+        t.eq(row(m, "1/p/wide").value_text, "501")
+    end)
 end

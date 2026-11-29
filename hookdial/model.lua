@@ -43,7 +43,10 @@ local function make_value(kind, rec)
             normal = d > 0 and 10 ^ (math.floor(log10(d) + 1e-9) - 1) or 0.01
         end
         v.normal, v.fine, v.coarse = normal, normal / 10, normal * 10
-        v.decimals = math.min(6, math.max(0, -math.floor(log10(v.fine) + 1e-9)))
+        -- When fine is between 1 and 10 the negation gives -0, which LuaJIT's math.max keeps
+        -- and tostring prints as "-0"; compare instead so decimals is always a plain integer.
+        local d = -math.floor(log10(v.fine) + 1e-9)
+        v.decimals = d > 6 and 6 or (d > 0 and d or 0)
     end
     v.lo = min
     if min and rec.min_exclusive then
@@ -229,7 +232,7 @@ local function value_row(i, s, key, v)
         r.fraction = n > 1 and v.current / (n - 1) or nil
     else
         r.value_text = v.is_int and string.format("%d", v.current)
-            or string.format("%." .. v.decimals .. "f", v.current)
+            or string.format("%." .. string.format("%d", v.decimals) .. "f", v.current)
         local min, max = v.rec.min, v.rec.max
         if min and max and max > min then
             r.fraction = (v.current - min) / (max - min)

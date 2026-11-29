@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in hookdial doesn't work as the manual says
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. glsl-shaders=... 2. Alt+h, select ..., press Right 3. ..."
+    validations:
+      required: true
+  - type: input
+    id: mpv
+    attributes:
+      label: mpv version
+      description: The first line of `mpv --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: vo
+    attributes:
+      label: Renderer
+      options: [gpu-next (default), gpu, not sure]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and GPU
+  - type: textarea
+    id: shader
+    attributes:
+      label: Shader
+      description: A link to the shader, or the file attached (drag it in)
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Run `mpv --log-file=hookdial.log <file>`, reproduce, quit, and attach hookdial.log
