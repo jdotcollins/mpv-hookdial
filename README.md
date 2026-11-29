@@ -3,10 +3,12 @@
 An mpv script that turns the tunable values in your shaders into on-screen sliders, and
 reloads a shader the moment you save it.
 
-**Status: in development, nothing to install yet.** v0.1 is planned for the end of
-December 2026.
+**Status: in testing.** v0.1 is planned for the end of December 2026. It works, but expect
+rough edges; [issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
 
-## What v0.1 will do
+**[Manual](docs/manual.md)**: install, the menu and its keys, hot reload, presets, options.
+
+## What v0.1 does
 
 - Sliders for every `//!PARAM` in your active shaders (`glsl-shaders`), applied live through
   `glsl-shader-opts`, on both `vo=gpu-next` and `vo=gpu`.
