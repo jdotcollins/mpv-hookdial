@@ -91,7 +91,7 @@ function M.render(view, layout)
     local sel_row = rows[view.selected or 0]
     local help = sel_row and sel_row.desc and sel_row.kind ~= "shader" and sel_row.desc or nil
     local foot_y = rows_y + nvis * row_h + math.floor(fs * 0.25)
-    local foot_h = line_h * (1 + ((view.footer or "") ~= "" and 1 or 0) + (help and 1 or 0))
+    local foot_h = line_h * (2 + ((view.footer or "") ~= "" and 1 or 0) + (help and 1 or 0))
     local panel_h = math.min(height, foot_y + foot_h + math.floor(pad * 0.6))
 
     local value_w = math.floor(panel_w * 0.2)
@@ -190,10 +190,11 @@ function M.render(view, layout)
         text(pad, fy, small_fs, COLOR.text, false, help)
         fy = fy + line_h
     end
-    text(pad, fy, small_fs, COLOR.dim, false,
-        "Up/Down move  Left/Right adjust  Enter value  r reset  s/l presets  w watch  Esc close")
+    -- Two short lines, so the hints fit the narrowest panel.
+    text(pad, fy, small_fs, COLOR.dim, false, "Up/Down move  Left/Right adjust (Shift, Ctrl)")
+    text(pad, fy + line_h, small_fs, COLOR.dim, false, "Enter value  r reset  s/l presets  w watch  Esc close")
     if (view.footer or "") ~= "" then
-        text(pad, fy + line_h, small_fs, COLOR.text, false, view.footer)
+        text(pad, fy + 2 * line_h, small_fs, COLOR.text, false, view.footer)
     end
 
     return table.concat(out, "\n")
