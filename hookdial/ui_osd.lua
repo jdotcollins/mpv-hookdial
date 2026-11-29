@@ -29,10 +29,11 @@ local COLOR = {
     warning = bgr(255, 106, 96), -- status and message rows
 }
 
--- \, {, } and newlines must not reach libass as control characters (see mpv's osc.lua).
--- One pass, so an already-escaped sequence is not escaped twice.
+-- \, {, } and newlines must not reach libass as control characters. ASS has no escape for a
+-- backslash, so like mpv's escape-ass a WORD JOINER (U+2060) follows it: "C:\new" then can't
+-- read as a line break. One pass, so an already-escaped sequence is not escaped twice.
 local ESCAPE = {
-    ["\\"] = "\\\\",
+    ["\\"] = "\\\226\129\160",
     ["{"] = "\\{",
     ["}"] = "\\}",
     ["\n"] = "\\N",
@@ -87,8 +88,10 @@ function M.render(view, layout)
     local panel_w = math.min(width, math.max(240, math.floor(width * 0.36)))
     local title_y = pad
     local rows_y = title_y + title_h
+    local sel_row = rows[view.selected or 0]
+    local help = sel_row and sel_row.desc and sel_row.kind ~= "shader" and sel_row.desc or nil
     local foot_y = rows_y + nvis * row_h + math.floor(fs * 0.25)
-    local foot_h = line_h * ((view.footer or "") ~= "" and 2 or 1)
+    local foot_h = line_h * (1 + ((view.footer or "") ~= "" and 1 or 0) + (help and 1 or 0))
     local panel_h = math.min(height, foot_y + foot_h + math.floor(pad * 0.6))
 
     local value_w = math.floor(panel_w * 0.2)
@@ -113,9 +116,14 @@ function M.render(view, layout)
             .. string.format("m 0 0 l %d 0 %d %d 0 %d{\\p0}", w, w, h, h)
     end
 
+    -- Text is clipped to the panel (or to clip_w) so long messages never spill over the video.
+    local function clip(w)
+        return string.format("\\clip(0,0,%d,%d)", w or (panel_w - math.floor(pad / 2)), height)
+    end
+
     local function text(x, y, size, col, bold, s)
         out[#out + 1] = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b%d\\1c&H%s&",
-            x, y, size, bold and 1 or 0, col)) .. esc(s)
+            x, y, size, bold and 1 or 0, col) .. clip()) .. esc(s)
     end
 
     -- Panel and title.
@@ -139,8 +147,10 @@ function M.render(view, layout)
         elseif row.kind == "shader" then
             local col = warned and COLOR.warning or COLOR.bright
             local line = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b1\\1c&H%s&",
-                pad, y, fs, col)) .. esc(row.label or "")
-            if row.message then
+                pad, y, fs, col) .. clip()) .. esc(row.label or "")
+            local nxt = rows[i + 1]
+            local repeated = nxt and nxt.kind == "message" and nxt.shader == row.shader
+            if row.message and not repeated then
                 line = line .. tag(string.format("\\fs%d\\b0\\1c&H%s&", small_fs, COLOR.dim))
                     .. "  " .. esc(row.message)
             end
@@ -149,13 +159,11 @@ function M.render(view, layout)
         else
             -- param and define rows: label (+ desc), bar for fraction, value on the right.
             local label_col = warned and COLOR.warning or (selected and COLOR.bright or COLOR.text)
-            local line = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b0\\1c&H%s&",
-                pad, y, fs, label_col)) .. esc((selected and "» " or "") .. (row.label or row.name or ""))
-            if row.desc then
-                line = line .. tag(string.format("\\fs%d\\1c&H%s&", small_fs, COLOR.dim))
-                    .. " " .. esc(row.desc)
-            end
-            out[#out + 1] = line
+            -- The label stops before the bar (or the value when there is no bar); the
+            -- description is shown for the selected row under the list.
+            local label_end = (row.fraction ~= nil and bar_x0 or value_x - value_w) - math.floor(pad / 2)
+            out[#out + 1] = tag(string.format("\\an7\\pos(%d,%d)\\q2\\fs%d\\b0\\1c&H%s&",
+                pad, y, fs, label_col) .. clip(label_end)) .. esc((selected and "» " or "") .. (row.label or row.name or ""))
 
             local value_col = warned and COLOR.warning
                 or (row.pending and COLOR.dim or (row.changed and COLOR.accent or COLOR.bright))
@@ -176,11 +184,16 @@ function M.render(view, layout)
         text(pad, rows_y, fs, COLOR.dim, false, "no shaders loaded")
     end
 
-    -- Footer: key hints, then the view's own footer note.
-    text(pad, foot_y, small_fs, COLOR.dim, false,
+    -- Footer: the selected row's description, key hints, then the view's own footer note.
+    local fy = foot_y
+    if help then
+        text(pad, fy, small_fs, COLOR.text, false, help)
+        fy = fy + line_h
+    end
+    text(pad, fy, small_fs, COLOR.dim, false,
         "Up/Down move  Left/Right adjust  Enter value  r reset  s/l presets  w watch  Esc close")
     if (view.footer or "") ~= "" then
-        text(pad, foot_y + line_h, small_fs, COLOR.text, false, view.footer)
+        text(pad, fy + line_h, small_fs, COLOR.text, false, view.footer)
     end
 
     return table.concat(out, "\n")
@@ -283,18 +296,24 @@ function M:update(view)
         return
     end
 
-    local dims = self.mp.get_property_native("osd-dimensions") or { w = 1280, h = 720 }
+    local dims = self.mp.get_property_native("osd-dimensions")
+    if not dims or not dims.w or not dims.h or dims.w <= 0 or dims.h <= 0 then
+        dims = { w = 1280, h = 720 } -- vo=null, or before the window maps
+    end
     self.dimensions = dims
+    -- font_size is "at 720p": lay out in a 720-line space that libass scales to the window.
+    local res_y = 720
+    local res_x = math.floor(res_y * dims.w / dims.h + 0.5)
 
     local count = view.rows and #view.rows or 0
     self.first = M.window(count, view.selected, self.max_rows, self.first)
 
     local overlay = self.overlay
-    overlay.res_x = dims.w
-    overlay.res_y = dims.h
+    overlay.res_x = res_x
+    overlay.res_y = res_y
     overlay.data = M.render(view, {
-        width = dims.w,
-        height = dims.h,
+        width = res_x,
+        height = res_y,
         font_size = self.font_size,
         max_rows = self.max_rows,
         first = self.first,

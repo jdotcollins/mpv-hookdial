@@ -310,8 +310,8 @@ return function(t)
         t.eq(mp.overlays[1].updates, 2)
         mp.dims = { w = 800, h = 600 }
         mp.observer.fn("osd-dimensions", mp.dims)
-        t.eq(mp.overlays[1].res_x, 800)
-        t.eq(mp.overlays[1].res_y, 600)
+        t.eq(mp.overlays[1].res_x, 960, "laid out at 720 lines, so font_size is at 720p")
+        t.eq(mp.overlays[1].res_y, 720)
         t.eq(mp.overlays[1].updates, 3)
         local before = mp.overlays[1].data
         mp.observer.fn("osd-dimensions", { w = 800, h = 600 })
@@ -341,5 +341,39 @@ return function(t)
             left = left + 1
         end
         t.eq(left, 0)
+    end)
+    t.test("a backslash is followed by a word joiner, so a Windows path is not broken", function()
+        local r = rows(1)
+        r[1].label = "C:\\new"
+        local out = ui.render(view(r, 1), with_layout({ first = 1 }))
+        t.ok(out:find("C:\\\226\129\160new", 1, true), "escaped like mpv's escape-ass")
+        t.ok(not out:find("C:\\new", 1, true))
+    end)
+
+    t.test("the selected row's description is shown once, under the list", function()
+        local r = rows(3)
+        r[1].desc = "first desc"
+        r[2].desc = "second desc"
+        local out = ui.render(view(r, 2), with_layout({ first = 1 }))
+        t.ok(out:find("second desc", 1, true))
+        t.ok(not out:find("first desc", 1, true))
+    end)
+
+    t.test("a shader row does not repeat the message of the message row under it", function()
+        local r = {
+            { id = "1", kind = "shader", shader = 1, label = "sh", status = "failed", message = "line 3: boom", selectable = true },
+            { id = "1/m/1", kind = "message", shader = 1, message = "line 3: boom", selectable = false },
+        }
+        local out = ui.render(view(r, 1), with_layout({ first = 1 }))
+        local _, n = out:gsub("line 3: boom", "")
+        t.eq(n, 1)
+    end)
+
+    t.test("adapter falls back to 1280x720 when the OSD has no size yet", function()
+        local mp = fake_mp({ w = 0, h = 0 })
+        local adapter = ui.new({ mp = mp, options = {}, on_action = function() end })
+        adapter:open(view(rows(2), 1))
+        t.eq({ mp.overlays[1].res_x, mp.overlays[1].res_y }, { 1280, 720 })
+        adapter:close()
     end)
 end
