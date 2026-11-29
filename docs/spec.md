@@ -320,20 +320,26 @@ File (read and written by `main` at `~~/script-opts/hookdial-presets.json`):
   otherwise. `put` on an existing name overwrites it.
 - Numbers are written as strings formatted `%.9g`, because mpv's `utils.format_json` prints
   floats with `%f` and would turn 1e-7 into `0.000000`. ENUM values are written as their
-  name. `from_table` accepts a number or a numeric string for numbers.
+  name.
 - mpv's `format_json` writes an empty table as `[]`; `from_table` treats an empty array as
   an empty map wherever a map is expected.
 - `from_table`: a non-table input gives an empty store with no warning (first run). A table
   whose `version` is not 1, including a missing `version`, gives an empty store and the
-  warning `"unsupported presets version <v>"`. Malformed shader or preset entries are
-  dropped with one warning each. `from_table` does not know the shaders, so it keeps any
-  string or number value; `fit` checks them.
+  warning `"unsupported presets version <v>"`. Dropped with one warning each: a shader
+  entry whose key is not a non-empty string or whose value is not a table; a preset whose
+  name is invalid (as for `put`), whose value is not a table, or whose `params` or `defines`
+  is present but not a table; a second preset whose name equals another after trimming; a
+  single value that is not a string or number (the rest of its preset is kept).
+  `from_table` does not know the shaders, so it keeps every string and number exactly as
+  written (an ENUM name may look like a number); `fit` converts them.
+- `get` and `remove` trim the name like `put`. `put` raises with no position prefix.
 - `fit(values, schema)` (schema as from `model:schema(i)`): drops names the shader no longer
-  has (`reason = "unknown"`); drops values that are not numbers for numeric params, and
-  ENUM names not in the list (`"bad_value"`); converts an integer given for an ENUM to its
-  name when in range; rounds integer types; clamps numbers to the bounds, and a value that
-  lands on an exclusive bound is `"bad_value"`. `skipped` entries are
-  `{ kind = "param"|"define", name, reason }`.
+  has (`reason = "unknown"`). Numeric params and defines take a number or a string
+  `tonumber` accepts; anything else, NaN and infinities are `"bad_value"`. An ENUM takes an
+  exact name first, then an integer (number or string) as an index; anything else is
+  `"bad_value"`. Integer types are rounded; numbers are clamped to the bounds, and a value
+  that lands on an exclusive bound is `"bad_value"`. `skipped` entries are
+  `{ kind = "param"|"define", name, reason }`, params first, each kind sorted by name.
 
 ### 5.5 errors (pure) — task 11, Mistral agent
 
@@ -368,19 +374,28 @@ Mapping an event to a shader:
 
 - Compile error: take line N of the dump (on gpu-next from the `fragment shader source:`
   section, or `compute shader source:` for a compute pass; on vo=gpu the `GLSL source:`
-  section), trim trailing space, and find the first shader whose text has a line equal to
-  it (also trimmed). That gives `shader`, `source` and the user's `line`. No match: `shader`
-  and `line` stay nil, the message is kept.
+  section), trim trailing space, and find a shader whose text has a line equal to it (also
+  trimmed). Score each candidate by the run of consecutive dump lines through N that line up
+  with consecutive lines of the shader's text. A run counts when it has at least three lines
+  or covers a whole body (the shader lines just outside it are `//!` directives or the ends
+  of the file); the longest run wins, ties go to the first shader and its first line. This
+  keeps a line two shaders share (a `return`, a brace) from naming the wrong one. That gives
+  `shader`, `source` and the user's `line`. No match: `shader` and `line` stay nil, the
+  message is kept. When shaderc reports several errors before the dump, the first is kept.
 - gpu-next parse error: the shader whose lines match the dump after
   `Failed to parse user shader:`. `line` stays nil (libplacebo doesn't say).
-- vo=gpu parse error: no dump and no file name. If the message names a param (`'<p>'`) and
-  exactly one loaded shader declares a param of that name, that shader. Otherwise, if exactly
+- vo=gpu parse error: no dump and no file name. If the message names a param (only
+  `Missing type for param '<p>'`, `ENUM parameter '<p>'`, `Value of ... for option '<p>'`
+  and `Invalid value for option '<p>'` do; the quoted text of `Unrecognized command` and
+  `Unrecognized PARAM TYPE` is not a param) and exactly one loaded shader declares a param
+  of that name, that shader. Otherwise, if exactly
   one loaded shader has parse errors or requires gpu-next, that shader. Otherwise nil.
   `Value of ... out of range` and `Invalid value for option` are also what mpv logs for a bad
   `glsl-shader-opts` value; hookdial never writes one (it clamps), so these are treated as
   parse errors of the shader that declares `<p>`.
 - An event is emitted when the dump that completes it ends: on the next line that is not a
-  dump line, or on `flush()`.
+  dump line, or on `flush()`. A gpu-next candidate message with no `Failed to parse user
+  shader:` after it is not a shader error and is dropped by `flush()`.
 - `message` for a compile error is the text after `error: `, with a leading `'' :` (an
   empty token) removed and runs of spaces collapsed: `input:81: error: '' :  syntax error,
   unexpected RETURN` → `syntax error, unexpected RETURN`. Other messages are the line as
@@ -492,15 +507,23 @@ ui_osd.window(count, selected, max_rows, first) -> first, last   -- pure: visibl
 - Scrolling: `window` keeps the previous `first` (nil on open) unless the selection falls
   outside `first .. first + max_rows - 1`; then it scrolls by the smallest amount that brings
   the selection back in. On open, the selection is placed as close to the top as the list
-  allows. The adapter stores the returned `first` and passes it to the next call.
+  allows. `first` is always clamped so the window never runs past the end of the list (after
+  the list shrinks, too). With no rows, `window` returns `1, 0`. The adapter stores the
+  returned `first` and passes it to the next call.
 
-- One `mp.create_osd_overlay("ass-events")` overlay, with `res_x`/`res_y` from the
-  `osd-dimensions` property, re-rendered on resize.
+- One `mp.create_osd_overlay("ass-events")` overlay. It is laid out in a space 720 lines
+  high (`res_y = 720`, `res_x = 720 * w / h` from `osd-dimensions`), so `font_size` means
+  "at 720p" and libass scales it to the window; re-rendered on resize. When the OSD has no
+  size yet (`w` or `h` is 0, as with vo=null) it uses 1280x720.
 - Panel at the left edge, semi-transparent background, rows scrolled so the selection stays
   visible. Param and define rows: label, a bar showing `fraction` (no bar when nil), value
   text. Changed values in an accent colour, pending values dimmed, status rows in a warning
-  colour. A footer with the key hints and `view.footer`.
-- All text passes through an ASS escape (`\`, `{`, `}`, and newlines).
+  colour. Under the list: the selected row's `desc`, the key hints and `view.footer`. Text
+  is clipped to the panel, and labels stop before the bar. A shader row followed by a
+  message row of the same shader does not repeat the message.
+- All text passes through an ASS escape: `{` and `}` get a backslash, newlines become
+  `\N`, and a backslash is followed by U+2060 WORD JOINER as mpv's `escape-ass` does (ASS
+  has no backslash escape, so `C:\new` would otherwise read as a line break).
 
 ### 5.8 main — task 8, Claude
 
