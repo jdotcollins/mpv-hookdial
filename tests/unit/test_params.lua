@@ -124,4 +124,10 @@ return function(t)
         t.eq(n, 13)
         t.ok(params.AUTO_NAMES.PTS and params.AUTO_NAMES.avg_pq_y and params.AUTO_NAMES.chroma_offset_y)
     end)
+
+    t.test("rewrite_defines stops the value at a // comment written right after it", function()
+        local text = "//!HOOK MAIN\n//!BIND HOOKED\n#define K 1.0// [0, 2]\nvec4 hook() { return HOOKED_tex(HOOKED_pos) * K; }\n"
+        local out = params.rewrite_defines(text, { K = 1.5 })
+        t.ok(out:find("#define K 1.5// [0, 2]", 1, true), out)
+    end)
 end

@@ -406,7 +406,7 @@ function M.rewrite_defines(text, values)
         n = n + 1
         local target = targets[n]
         if target then
-            local head, _, tail = line:match("^(%s*#%s*define%s+" .. target.name .. "%s+)(%S+)(.*)$")
+            local head, _, tail = line:match("^(%s*#%s*define%s+" .. target.name .. "%s+)([^%s/]+)(.*)$") -- the value stops at a // comment
             if head then
                 line = head .. target.literal .. tail
             end

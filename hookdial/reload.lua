@@ -130,10 +130,15 @@ function M:swap(index, path, old)
 end
 
 -- True when list is one this module set, so main can ignore the property change it caused.
+-- A match is consumed with every older entry, so a later change from outside that happens
+-- to recreate one of these lists is not mistaken for ours.
 function M:caused(list)
     local key = list_key(list or {})
-    for _, k in ipairs(self.recent) do
+    for i, k in ipairs(self.recent) do
         if k == key then
+            for _ = 1, i do
+                table.remove(self.recent, 1)
+            end
             return true
         end
     end

@@ -258,4 +258,12 @@ return function(t)
         t.eq(model.next_selectable(rows, 4, -math.huge), 1)
         t.eq(model.next_selectable(rows, 1, 10), 4)
     end)
+
+    t.test("a user ENUM entry given by index sets the default like a name", function()
+        local m = load({ "param_enum_int" }, nil, { { key = "param_enum_int/curve", value = "1" } })
+        t.eq(m:values(1).params.curve, "SOFT")
+        t.eq(row(m, "1/p/curve").changed, false)
+        m:set("1/p/curve", "LINEAR")
+        t.eq(m:opts_entries(), { { key = "param_enum_int/curve", value = "LINEAR" } })
+    end)
 end

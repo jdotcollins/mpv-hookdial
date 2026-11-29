@@ -39,6 +39,8 @@ local state = {
     shaders = {},     -- { path, source, text, loaded } per glsl-shaders entry; loaded = text mpv has
     baseline = {},    -- the user's own glsl-shader-opts entries
     written = nil,    -- the glsl-shader-opts string hookdial last set
+    ours = {},        -- hookdial's own entries in that string
+    opts_seen = nil,  -- the property value the baseline was last computed from
     status = {},      -- source -> { status, message }, survives rebuilds
     selected = 1,
     selected_id = nil,
@@ -91,8 +93,45 @@ local function refresh()
     end
 end
 
+-- Recomputes the user's own entries when glsl-shader-opts changed from outside: the current
+-- list minus the entries hookdial last wrote. Where one of those hides a user entry with the
+-- same key (mpv keeps one entry per key), the user's entry is carried over from the old
+-- baseline. Returns true when the baseline changed.
+local function sync_baseline()
+    local current = mp.get_property("glsl-shader-opts", "")
+    if current == state.written or current == state.opts_seen then
+        return false
+    end
+    local list = opts.parse_list(current)
+    if state.written and opts.same(list, opts.parse_list(state.written)) then
+        return false
+    end
+    local ours = {}
+    for _, e in ipairs(state.ours) do
+        ours[e.key] = e.value
+    end
+    local base = {}
+    for _, e in ipairs(list) do
+        if ours[e.key] ~= nil and ours[e.key] == e.value then
+            for _, b in ipairs(state.baseline) do
+                if b.key == e.key then
+                    base[#base + 1] = b
+                end
+            end
+        else
+            base[#base + 1] = e
+        end
+    end
+    state.baseline = base
+    state.opts_seen = current
+    return true
+end
+
 local function apply_opts()
-    local s = opts.build(state.baseline, state.m:opts_entries())
+    sync_baseline() -- never write over a change made from outside
+    local ours = state.m:opts_entries()
+    local s = opts.build(state.baseline, ours)
+    state.ours = ours
     if s ~= state.written then
         state.written = s
         mp.set_property("glsl-shader-opts", s)
@@ -180,7 +219,11 @@ local function handle(change, i, id)
     end
     if not change.recompile then
         if change.opts then
-            apply_opts()
+            if state.debounce[i] then
+                flush_shader(i) -- applies opts too, without writing a pending value early
+            else
+                apply_opts()
+            end
         end
         return
     end
@@ -201,26 +244,6 @@ local function handle(change, i, id)
 end
 
 -- Loading --------------------------------------------------------------------------------------
-
--- The user's own entries: the current list minus the entries hookdial wrote.
-local function read_baseline()
-    local current = mp.get_property("glsl-shader-opts", "")
-    if state.written and opts.same(opts.parse_list(current), opts.parse_list(state.written)) then
-        return
-    end
-    local ours = {}
-    for _, e in ipairs(state.m and state.m:opts_entries() or {}) do
-        ours[e.key] = e.value
-    end
-    local base = {}
-    for _, e in ipairs(opts.parse_list(current)) do
-        if ours[e.key] ~= e.value then
-            base[#base + 1] = e
-        end
-    end
-    state.baseline = base
-    state.written = nil
-end
 
 local function start_watch()
     local sources = {}
@@ -243,16 +266,26 @@ end
 
 -- Reads every shader file and rebuilds the model, keeping current values by source file.
 local function rebuild()
+    local old_baseline = state.baseline
+    sync_baseline()
     flush_all()
+    -- Keep the values the user changed (not ones sitting at a default), by source file.
     local keep = {}
     if state.m then
-        for i, sh in ipairs(state.shaders) do
-            if not keep[sh.source] then
-                keep[sh.source] = state.m:values(i)
+        for _, row in ipairs(state.m:rows()) do
+            if row.changed and (row.kind == "param" or row.kind == "define") then
+                local sh = state.shaders[row.shader]
+                local k = keep[sh.source] or { name = opts.shader_name(sh.path), params = {}, defines = {} }
+                keep[sh.source] = k
+                local values = state.m:values(row.shader)
+                if row.kind == "param" then
+                    k.params[row.name] = values.params[row.name]
+                else
+                    k.defines[row.name] = values.defines[row.name]
+                end
             end
         end
     end
-    read_baseline()
     state.shaders = {}
     for i, path in ipairs(shader_list()) do
         local source = r:source_of(path)
@@ -265,9 +298,9 @@ local function rebuild()
     for i, sh in ipairs(state.shaders) do
         local values = keep[sh.source]
         if values and sh.text then
-            -- The user's new glsl-shader-opts entries win over values hookdial kept.
+            -- A param whose value the user set anew in glsl-shader-opts takes the user's value.
             for name in pairs(values.params) do
-                if opts.effective(state.baseline, opts.shader_name(sh.path), name) ~= nil then
+                if opts.effective(state.baseline, values.name, name) ~= opts.effective(old_baseline, values.name, name) then
                     values.params[name] = nil
                 end
             end
@@ -447,19 +480,29 @@ local function enter_value()
     if not row or (row.kind ~= "param" and row.kind ~= "define") then
         return
     end
+    local source = state.shaders[row.shader].source
     close_menu()
     state.console = true
     input.get({
         prompt = row.label .. " = ",
         default_text = row.value_text,
         submit = function(text)
-            local value = parse_input(row, text)
+            input.terminate()
+            -- A rebuild while the console was open may have moved the shader: find it again.
+            local now
+            for _, rw in ipairs(state.m:rows()) do
+                local sh = rw.shader and state.shaders[rw.shader]
+                if sh and sh.source == source and rw.kind == row.kind and rw.name == row.name then
+                    now = rw
+                    break
+                end
+            end
+            local value = now and parse_input(now, text)
             if value == nil then
                 mp.osd_message("hookdial: not a valid value for " .. row.label)
             else
-                handle(state.m:set(row.id, value), row.shader, row.id)
+                handle(state.m:set(now.id, value), now.shader, now.id)
             end
-            input.terminate()
         end,
         closed = reopen,
     })
@@ -523,9 +566,26 @@ local function preset_load()
     })
 end
 
+-- True when glsl-shaders no longer matches what the model was built from.
+local function stale()
+    if not state.m then
+        return true
+    end
+    local list = shader_list()
+    if #list ~= #state.shaders then
+        return true
+    end
+    for i, path in ipairs(list) do
+        if state.shaders[i].path ~= path then
+            return true
+        end
+    end
+    return false
+end
+
 local function set_watch(on)
     if on and not r:is_watching() then
-        if not state.m then
+        if stale() then
             rebuild()
         end
         start_watch()
@@ -537,7 +597,7 @@ local function set_watch(on)
 end
 
 local function reload_all()
-    if not state.m then
+    if stale() then
         rebuild()
     end
     for i, sh in ipairs(state.shaders) do

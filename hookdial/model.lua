@@ -80,9 +80,12 @@ local function to_internal(v, value)
                     return i - 1
                 end
             end
-            return nil
+            value = tonumber(value) -- mpv also takes an ENUM by index
+            if not value then
+                return nil
+            end
         end
-        if type(value) == "number" and value >= 0 and value <= #v.rec.enum - 1 then
+        if type(value) == "number" and value == math.floor(value) and value >= 0 and value <= #v.rec.enum - 1 then
             return math.floor(value)
         end
         return nil
