@@ -22,8 +22,7 @@ local SECTIONS = {
     ["compute shader source:"] = true,
 }
 
--- The one-line parse errors of gpu/user_shaders.c (docs/spec.md section 5.5). A param name,
--- when the message names one, is the first quoted string.
+-- The one-line parse errors of gpu/user_shaders.c (docs/spec.md section 5.5).
 local GPU_PARSE_PATTERNS = {
     "^Unrecognized PARAM TYPE: '.-'!$",
     "^Missing type for param '.-'$",
@@ -35,6 +34,14 @@ local GPU_PARSE_PATTERNS = {
     "^Shader defines too many parameters!$",
     "^Value of .+ for option '(.-)' out of range %[.+",
     "^Invalid value for option '(.-)': '.-'$",
+}
+
+-- The formats that name a param; other quoted strings (a TYPE, a command) are not params.
+local PARAM_NAME_PATTERNS = {
+    "^Missing type for param '(.-)'",
+    "^ENUM parameter '(.-)'",
+    "^Value of .+ for option '(.-)' out of range",
+    "^Invalid value for option '(.-)':",
 }
 
 local function trim(s)
@@ -80,7 +87,7 @@ local function compile_start(line)
     if n then
         return tonumber(n), msg
     end
-    n, msg = line:match("^0:%d+%((%d+)%)%s*:%s*error:?%s?(.*)$")
+    n, msg = line:match("^0:(%d+)%(%d+%)%s*:%s*error:?%s?(.*)$")
     if n then
         return tonumber(n), msg
     end
@@ -128,9 +135,12 @@ local function section_map(section)
 end
 
 -- Line n of the compile dump is a line of the user's GLSL, which several loaded shaders can
--- contain (hook bodies look alike). A shader matches when the run of consecutive dump lines
--- through n also lines up with consecutive lines of its text, at least three of them, so a
--- shared one-liner in another shader does not win.
+-- contain (hook bodies look alike). Each candidate line is scored by the run of consecutive
+-- dump lines through n that also line up with consecutive lines of the shader's text. A run
+-- counts when it has at least three lines, or when it is a whole body (the shader's lines
+-- just outside it are //! directives or the ends of the file), so a short hook still maps
+-- but a line shared by two shaders (a return, a brace) does not. The longest run wins; ties
+-- go to the first shader and its first line.
 local function find_compile_match(self, section, n)
     local dump = section_map(section)
     local want = dump[n]
@@ -146,27 +156,25 @@ local function find_compile_match(self, section, n)
             end
             for i, s in ipairs(stripped) do
                 if s == want then
-                    local run, k = 1, 1
-                    while stripped[i - k] and dump[n - k] and stripped[i - k] == dump[n - k] do
-                        run = run + 1
-                        k = k + 1
+                    local lo, hi = i, i
+                    while stripped[lo - 1] and dump[n - (i - lo) - 1] and stripped[lo - 1] == dump[n - (i - lo) - 1] do
+                        lo = lo - 1
                     end
-                    k = 1
-                    while stripped[i + k] and dump[n + k] and stripped[i + k] == dump[n + k] do
-                        run = run + 1
-                        k = k + 1
+                    while stripped[hi + 1] and dump[n + (hi - i) + 1] and stripped[hi + 1] == dump[n + (hi - i) + 1] do
+                        hi = hi + 1
                     end
-                    if run > best_run then
+                    local run = hi - lo + 1
+                    local function edge(l)
+                        return l == nil or l:sub(1, 3) == "//!"
+                    end
+                    if (run >= 3 or (edge(stripped[lo - 1]) and edge(stripped[hi + 1]))) and run > best_run then
                         best_sh, best_line, best_run = sh, i, run
                     end
                 end
             end
         end
     end
-    if best_run >= 3 then
-        return best_sh, best_line
-    end
-    return nil
+    return best_sh, best_line
 end
 
 -- The gpu-next parse dump is the user's file: every dumped line must sit in the shader's
@@ -206,6 +214,11 @@ local function emit(self, event, events)
     local key = tostring(event.shader or "") .. "\1" .. tostring(event.line or "")
         .. "\1" .. tostring(event.message or "")
     local now = self.clock()
+    for k, t in pairs(self.seen) do
+        if now - t >= 2 then
+            self.seen[k] = nil
+        end
+    end
     local last = self.seen[key]
     if last ~= nil and now - last < 2 then
         return
@@ -246,7 +259,10 @@ end
 local function emit_gpu_parse(self, message, events)
     local event = { kind = "parse", shader = nil, source = nil, line = nil, message = message }
     local found, count = nil, 0
-    local param = message:match("'([^']+)'")
+    local param
+    for _, pattern in ipairs(PARAM_NAME_PATTERNS) do
+        param = param or message:match(pattern)
+    end
     if param then
         for _, sh in ipairs(self.shaders) do
             if declares_param(sh, param) then
@@ -330,7 +346,10 @@ local function handle_line(self, prefix, line, events)
     if is_libplacebo or is_gpu_backend then
         local en, emsg = compile_start(line)
         if en then
-            self.pending = new_compile(is_libplacebo and "gpu-next" or "gpu", en, emsg)
+            -- Keep the first error of a burst (usually the cause) until its dump arrives.
+            if not (p and p.kind == "compile" and not p.cur) then
+                self.pending = new_compile(is_libplacebo and "gpu-next" or "gpu", en, emsg)
+            end
             return
         end
     end
@@ -420,7 +439,8 @@ function M.flush(self)
         self.pending = nil
         if p.kind == "compile" then
             emit_compile(self, p, events)
-        elseif p.kind == "parse" and p.message then
+        elseif p.kind == "parse" and p.open then
+            -- A candidate whose "Failed to parse user shader:" never came is not a shader error.
             emit_parse(self, p, events)
         end
     end

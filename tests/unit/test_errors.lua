@@ -181,13 +181,62 @@ return function(t)
         t.eq(events[1].shader, "broken_param")
     end)
 
-    t.test("an unconfirmed gpu-next candidate is emitted by flush with no shader", function()
+    t.test("a libplacebo error with no parse dump after it is not a shader error", function()
         local c = errors.new({ shader("param_float") })
-        local events = c:feed({ prefix = "vo/gpu-next/libplacebo", level = "error",
-            text = "Failed parsing variable data: 1.0\n" })
-        t.eq(events, {})
-        t.eq(c:flush(), { { kind = "parse", shader = nil, source = nil, line = nil,
-            message = "Failed parsing variable data: 1.0" } })
+        t.eq(c:feed({ prefix = "vo/gpu-next/libplacebo", level = "error", text = "Failed mapping hwdec frame\n" }), {})
+        t.eq(c:flush(), {})
+    end)
+
+    t.test("of two compile errors in a burst the first is kept", function()
+        local c = errors.new({ shader("broken_glsl") })
+        local msgs = messages("gpu-next.broken_glsl")
+        for i, m in ipairs(msgs) do
+            local n = m.text:match("^input:(%d+): error:")
+            if n then
+                table.insert(msgs, i + 1, { prefix = m.prefix, level = "error",
+                    text = "input:" .. (n + 1) .. ": error: '' :  a later error\n" })
+                break
+            end
+        end
+        local events = feed_all(c, msgs)
+        t.eq(#events, 1)
+        t.eq({ events[1].line, events[1].message },
+            { 12, "syntax error, unexpected RETURN, expecting COMMA or SEMICOLON" })
+    end)
+
+    t.test("a compile error in a one-line body still maps to its shader", function()
+        local text = "//!HOOK MAIN\n//!BIND HOOKED\nvec4 hook() { return HOOKED_tex(HOOKED_pos) * 2.0 }\n"
+        local c = errors.new({ { name = "one", source = "C:/one.glsl", text = text, parse = { params = {}, errors = {} } } })
+        local events = feed_all(c, {
+            { prefix = "vo/gpu-next/libplacebo", level = "error", text = "input:40: error: '' :  syntax error\n" },
+            { prefix = "vo/gpu-next/libplacebo", level = "error", text = "fragment shader source:\n" },
+            { prefix = "vo/gpu-next/libplacebo", level = "error", text = "[ 39] #define HOOKED_tex texture\n" },
+            { prefix = "vo/gpu-next/libplacebo", level = "error",
+              text = "[ 40] vec4 hook() { return HOOKED_tex(HOOKED_pos) * 2.0 }\n" },
+        })
+        t.eq(#events, 1)
+        t.eq({ events[1].shader, events[1].line }, { "one", 3 })
+    end)
+
+    t.test("vo=gpu: a quoted command or TYPE is not taken for a param name", function()
+        local named = { name = "has_bind", source = "C:/a.glsl", text = "",
+                        parse = { params = { { name = "BIND" } }, errors = {} } }
+        local broken = { name = "broken", source = "C:/b.glsl", text = "",
+                         parse = { params = {}, errors = { { kind = "bad_command" } } } }
+        local c = errors.new({ named, broken })
+        local events = feed_all(c, { { prefix = "vo/gpu", level = "error", text = "Unrecognized command 'BIND'!\n" } })
+        t.eq(events[1].shader, "broken")
+    end)
+
+    t.test("OpenGL (Mesa) 0:N(c) gives line N, not the column", function()
+        local text = "//!HOOK MAIN\n//!BIND HOOKED\nvec4 hook() { return HOOKED_texOff(0) }\n"
+        local c = errors.new({ { name = "m", source = "C:/m.glsl", text = text, parse = { params = {}, errors = {} } } })
+        local events = feed_all(c, {
+            { prefix = "vo/gpu/opengl", level = "error", text = "0:7(32): error: syntax error\n" },
+            { prefix = "vo/gpu/opengl", level = "error", text = "GLSL source:\n" },
+            { prefix = "vo/gpu/opengl", level = "error", text = "[  7] vec4 hook() { return HOOKED_texOff(0) }\n" },
+        })
+        t.eq({ events[1].shader, events[1].line }, { "m", 3 })
     end)
 
     t.test("a compile error is mapped through the fragment section, not the vertex one", function()
