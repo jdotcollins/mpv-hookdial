@@ -276,4 +276,27 @@ return function(t)
         local events = feed_all(c, messages("gpu-next.broken_glsl"))
         t.eq(events[1].line, 12)
     end)
+
+    t.test("vo=gpu: hook and texture header errors are parse errors too", function()
+        local lines = {
+            "Error while parsing COMPUTE!",
+            "Error while parsing WIDTH!",
+            "Error while parsing TEXTURE body: must be a valid hexadecimal sequence!",
+            "Passes may only hook up to 16 textures!",
+            "Passes may only bind up to 16 textures!",
+            "Invalid COMPONENTS: 7",
+            "Unrecognized/unavailable FORMAT name: 'rgba16f'!",
+            "Unrecognized FILTER: 'CUBIC'!",
+            "Unrecognized BORDER: 'MIRROR'!",
+            "No FORMAT specified.",
+            "The specified texture format cannot be filtered!",
+            "Shader TEXTURE size mismatch: got 12 bytes, expected 16!",
+        }
+        for _, line in ipairs(lines) do
+            local c = errors.new({ shader("param_float") })
+            local events = feed_all(c, { { prefix = "vo/gpu", level = "error", text = line .. "\n" } })
+            t.eq(#events, 1, line)
+            t.eq({ events[1].kind, events[1].message }, { "parse", line })
+        end
+    end)
 end
