@@ -428,23 +428,32 @@ local function selected_row()
     return rows[state.selected]
 end
 
+-- user-data/hookdial/open tells other scripts (and the integration suite) whether the menu
+-- holds the keyboard.
+local function publish_open()
+    mp.set_property_native("user-data/hookdial/open", ui ~= nil and ui:is_open())
+end
+
 local function reopen()
     state.console = false
     if ui and state.m then
         ui:open(view())
     end
+    publish_open()
 end
 
 local function open_menu()
     state.footer_error = nil
     rebuild()
     ui:open(view())
+    publish_open()
 end
 
 local function close_menu()
     if ui and ui:is_open() then
         ui:close()
     end
+    publish_open()
 end
 
 local function toggle_menu()
@@ -726,6 +735,8 @@ mp.register_script_message("watch", function(arg)
         set_watch(not r:is_watching())
     end
 end)
+
+publish_open()
 
 if o.watch then
     -- Wait for the options from the command line and mpv.conf to settle.

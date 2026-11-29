@@ -32,7 +32,7 @@ reading mpv at commit 50cc5c9d. Re-checked before every release by the integrati
 
 | Fact | Evidence |
 |---|---|
-| `glsl-shader-opts` applies on the next frame, no reload, on both renderers. | Probe T2, T3 |
+| `glsl-shader-opts` applies on the next frame, no reload, on both renderers, also while paused. | Probe T2, T3; integration suite |
 | Scoping `name/param=value`: name is the file's basename with only the last extension removed (`mp_strip_ext`). Case-sensitive. | `update_user_shader_opts` (gpu/video.c), `update_hook_opts` (gpu_next/video.c), `split_ext` (misc/path_utils.c) |
 | Entries apply in list order and the last matching entry wins; scoped and unscoped entries are treated alike. | Same functions: one loop over all entries, each overwriting |
 | Identical keys never coexist in `glsl-shader-opts`: setting `a/x=1,b/y=2,a/x=3` reads back as `b/y=2,a/x=3` (the later entry replaces the earlier and moves to the end). | `parse_keyvalue_list`, options/m_option.c:1866-1873; checked live by the reviewer |
@@ -537,7 +537,8 @@ Bindings (remappable in input.conf):
 
 `Alt+h` is unbound in mpv's default input.conf and built-in scripts (checked at 50cc5c9d).
 
-Script messages: `toggle`, `open`, `close`, `reload`, `watch on|off|toggle`. The full
+Script messages: `toggle`, `open`, `close`, `reload`, `watch on|off|toggle`. The property
+`user-data/hookdial/open` is `true` while the menu holds the keyboard, else `false`. The full
 documented API for other scripts is v1.0 (task 20).
 
 Options (`script-opts/hookdial.conf`):
@@ -595,8 +596,14 @@ It never writes the user's shader files or mpv.conf.
 - `tests/tools/fixture_check.lua` re-checks the `loads` column against a real renderer and
   can re-capture the logs (`fixture_check-write_logs=yes`). Run it on both renderers before
   a release and after updating mpv.
-- The pixel-probe integration suite (task 12) checks live values, reload and paused redraw
-  on both renderers. It needs a GPU, so it runs locally, not in CI.
+- The integration suite (`tests/integration/run.ps1` or `run.sh`, task 12) runs the real
+  script on `vo=gpu-next` and `vo=gpu` against a flat grey frame (`lavfi color`), drives it
+  with script messages and key presses, and reads the centre pixel of a
+  `screenshot-raw video` (which includes glsl-shaders). It checks live `//!PARAM` values,
+  the user's own `glsl-shader-opts` as default and reset, a paused redraw, `#define`
+  copies, hot reload, a compile error's line, CONSTANT recompiles (gpu-next) and that no
+  copies are left after exit. It needs a GPU and a desktop session, so it runs locally
+  before each release and after updating mpv, not in CI.
 
 ## 8. Rules for contributors and agents
 
@@ -609,8 +616,10 @@ It never writes the user's shader files or mpv.conf.
 
 ## 9. Open questions
 
-- Paused video: does a `glsl-shader-opts` change redraw the frame while paused? Checked in
-  task 12; if not, `main` forces a redraw.
+- Answered: a `glsl-shader-opts` change and a `glsl-shaders` swap (a `#define` copy or a hot
+  reload) both redraw the frame while paused, on both renderers (`VOCTRL_UPDATE_RENDER_OPTS`
+  sets `want_redraw`, vo_gpu.c and vo_gpu_next.c; the integration suite sees `vo-passes`
+  change with the menu closed after a flat idle baseline). `main` forces no redraw.
 - Shaders that load on one renderer but not the other: v0.1 shows the error, plus "needs
   vo=gpu-next" from the model. A hint to switch renderer is a v0.2 idea.
 - OpenGL driver error formats (section 5.5) need real logs from Linux or macOS users.
