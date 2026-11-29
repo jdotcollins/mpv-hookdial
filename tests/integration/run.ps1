@@ -30,13 +30,20 @@ foreach ($v in $Vo) {
                        -NoNewWindow -PassThru
     $null = $p.Handle  # without this, ExitCode stays empty for -NoNewWindow processes
     if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+        # mpv.com is a small wrapper: killing it leaves mpv.exe running. The suite wrote the
+        # pid of mpv.exe, so stop that one and wait for it before checking for copies.
+        if (Test-Path $pidFile) {
+            $mpvPid = [int](Get-Content $pidFile -Raw).Trim()
+            Stop-Process -Id $mpvPid -Force -ErrorAction SilentlyContinue
+            Wait-Process -Id $mpvPid -Timeout 10 -ErrorAction SilentlyContinue
+        }
         $p.Kill()
         Write-Output "FAIL mpv did not exit within $TimeoutSec s"
         $code = 2
     } else {
         $p.WaitForExit()
         $code = $p.ExitCode
-        if ($code -eq 3) { $code = 2 }  # the suite's watchdog
+        if ($code -ne 0 -and $code -ne 1) { $code = 2 }  # watchdog (3), suite error, mpv's own
     }
 
     if (Test-Path $pidFile) {

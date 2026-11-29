@@ -537,7 +537,8 @@ Bindings (remappable in input.conf):
 
 `Alt+h` is unbound in mpv's default input.conf and built-in scripts (checked at 50cc5c9d).
 
-Script messages: `toggle`, `open`, `close`, `reload`, `watch on|off|toggle`. The full
+Script messages: `toggle`, `open`, `close`, `reload`, `watch on|off|toggle`. The property
+`user-data/hookdial/open` is `true` while the menu holds the keyboard, else `false`. The full
 documented API for other scripts is v1.0 (task 20).
 
 Options (`script-opts/hookdial.conf`):
@@ -615,9 +616,10 @@ It never writes the user's shader files or mpv.conf.
 
 ## 9. Open questions
 
-- Answered: a `glsl-shader-opts` change redraws the frame while paused, on both renderers
-  (`VOCTRL_UPDATE_RENDER_OPTS` sets `want_redraw`, vo_gpu.c and vo_gpu_next.c; the
-  integration suite sees `vo-passes` grow with the menu closed). `main` forces no redraw.
+- Answered: a `glsl-shader-opts` change and a `glsl-shaders` swap (a `#define` copy or a hot
+  reload) both redraw the frame while paused, on both renderers (`VOCTRL_UPDATE_RENDER_OPTS`
+  sets `want_redraw`, vo_gpu.c and vo_gpu_next.c; the integration suite sees `vo-passes`
+  change with the menu closed after a flat idle baseline). `main` forces no redraw.
 - Shaders that load on one renderer but not the other: v0.1 shows the error, plus "needs
   vo=gpu-next" from the model. A hint to switch renderer is a v0.2 idea.
 - OpenGL driver error formats (section 5.5) need real logs from Linux or macOS users.

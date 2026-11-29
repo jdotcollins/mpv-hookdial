@@ -60,16 +60,17 @@ local function pixel()
     return s.data:byte(off + 3)
 end
 
--- Sum of the pass counters in vo-passes; it only grows while frames are rendered.
+-- A signature of vo-passes that changes whenever a frame is rendered. `count` alone stops
+-- at the sample buffer's size (256), so the last sample of each pass is included too.
 local function rendered()
     local p = mp.get_property_native("vo-passes") or {}
-    local n = 0
+    local parts = {}
     for _, kind in ipairs({ "fresh", "redraw" }) do
-        for _, e in ipairs(p[kind] or {}) do
-            n = n + (e.count or 0)
+        for i, e in ipairs(p[kind] or {}) do
+            parts[#parts + 1] = kind .. i .. ":" .. tostring(e.count) .. ":" .. tostring(e.last)
         end
     end
-    return n
+    return table.concat(parts, ",")
 end
 
 -- Coroutine helpers: the suite body runs as a coroutine resumed by timers.
@@ -119,6 +120,18 @@ local function hookdial(...)
     mp.commandv("script-message-to", "hookdial", ...)
 end
 
+-- Opens the menu and waits until it holds the keyboard, so key presses can't reach mpv's
+-- own bindings (seeks) first.
+local function open_menu()
+    hookdial("open")
+    local ok = wait_for(function()
+        return mp.get_property_native("user-data/hookdial/open") == true
+    end, 3)
+    if not ok then
+        error("the menu did not open")
+    end
+end
+
 local function opts()
     return mp.get_property("glsl-shader-opts", "")
 end
@@ -145,6 +158,22 @@ local function use(name)
     return path
 end
 
+-- Pauses and returns true once the renderer is idle (vo-passes stays the same for 0.5 s);
+-- the signature is kept in idle_sig. Skips (returns false) when it keeps drawing.
+local idle_sig
+local function paused_idle()
+    mp.set_property_bool("pause", true)
+    sleep(1.0)
+    local before = rendered()
+    sleep(0.5)
+    idle_sig = rendered()
+    if idle_sig ~= before then
+        skip("paused redraw: the renderer kept drawing while paused, so a redraw can't be told apart")
+        return false
+    end
+    return true
+end
+
 local function suite()
     local vo = mp.get_property("current-vo")
     print("renderer " .. tostring(vo) .. ", mpv " .. mp.get_property("mpv-version", "?"))
@@ -152,9 +181,8 @@ local function suite()
 
     -- 1. //!PARAM values apply live through glsl-shader-opts.
     use("gain")
-    expect_pixel(GREY, "gain shader at its default")
-    hookdial("open")
-    sleep(0.3)
+    expect_pixel(GREY, "the grey source passes through gain at 1.0")
+    open_menu()
     key("Down")
     key("Shift+Right")
     expect_pixel(154, "Shift+Right steps gain to 1.2")
@@ -164,9 +192,8 @@ local function suite()
     hookdial("close")
     mp.set_property("glsl-shader-opts", "gain/gain=0.5")
     sleep(0.2)
-    hookdial("open")
-    sleep(0.3)
-    expect_pixel(64, "the user's gain/gain=0.5 is used")
+    open_menu()
+    expect_pixel(64, "with the menu open, the user's gain/gain=0.5 still applies")
     key("Down")
     key("Shift+Right")
     expect_pixel(90, "stepping from the user's value")
@@ -178,17 +205,10 @@ local function suite()
     -- no forced redraw. The menu is closed first: redrawing the overlay also renders a frame.
     -- A screenshot renders its own frame, so the check reads vo-passes, not pixels.
     hookdial("close")
-    mp.set_property_bool("pause", true)
-    sleep(1.0)
-    local before = rendered()
-    sleep(0.5)
-    local idle = rendered()
-    if idle ~= before then
-        skip("paused redraw: the renderer kept drawing while paused, so a redraw can't be told apart")
-    else
+    if paused_idle() then
         mp.set_property("glsl-shader-opts", "gain/gain=0.7")
-        sleep(0.5)
-        check(rendered() > idle, "a glsl-shader-opts change while paused renders a frame")
+        check(wait_for(function() return rendered() ~= idle_sig end, 2),
+            "a glsl-shader-opts change while paused renders a frame")
         expect_pixel(90, "the paused frame shows the new value")
     end
     mp.set_property_bool("pause", false)
@@ -199,8 +219,7 @@ local function suite()
     -- 4. A #define change swaps in a copy; the original file is not touched.
     local define = use("gain_define")
     local original = read(define)
-    hookdial("open")
-    sleep(0.3)
+    open_menu()
     key("Down")
     key("Shift+Right")
     expect_pixel(154, "#define amount stepped to 1.2", 4)
@@ -208,14 +227,24 @@ local function suite()
     check(list[1] and list[1]:find("gain_define%.hd%d+x%d+$") ~= nil, "a copy is in glsl-shaders: " .. tostring(list[1]))
     check(read(define) == original, "the user's file is unchanged")
 
-    -- 5. Hot reload keeps the #define value and picks up the edit.
+    -- 5. Hot reload keeps the #define value and picks up the edit. It runs paused with the
+    -- menu closed, so it also shows that a glsl-shaders swap redraws a paused frame.
+    hookdial("close")
     hookdial("watch", "on")
     sleep(0.3)
+    local idle = paused_idle()
     write(define, (original:gsub("c%.rgb %* amount", "c.rgb * amount * 0.5")))
+    if idle then
+        check(wait_for(function() return rendered() ~= idle_sig end, 5),
+            "a hot reload while paused renders a frame")
+    end
     expect_pixel(77, "an edit is reloaded with amount still 1.2", 5)
+    mp.set_property_bool("pause", false)
 
     -- 6. A compile error names the shader and the line in the user's file.
-    local broken = original:gsub("return vec4", "retrun vec4")
+    -- A different length than the original, so the poller sees the restore below even when
+    -- both writes land in the same second (mtime has whole seconds).
+    local broken = original:gsub("return vec4", "retrun  vec4")
     local line = 0
     for l in (broken .. "\n"):gmatch("(.-)\n") do
         line = line + 1
@@ -236,8 +265,7 @@ local function suite()
     -- 7. CONSTANT params recompile (gpu-next only).
     if vo == "gpu-next" then
         use("gain_constant")
-        hookdial("open")
-        sleep(0.3)
+        open_menu()
         key("Down")
         key("Shift+Right")
         expect_pixel(154, "CONSTANT gain recompiled at 1.2", 4)

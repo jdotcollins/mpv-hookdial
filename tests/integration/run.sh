@@ -2,6 +2,7 @@
 # Runs the integration suite on a real renderer (needs a GPU and a desktop session), once per
 # renderer, then checks that hookdial left no shader copies behind.
 # Usage: MPV=/path/to/mpv TIMEOUT=120 tests/integration/run.sh [vo ...]   (default: gpu-next gpu)
+# Without a `timeout` command (stock macOS) the suite's own 90 s watchdog is the only guard.
 # Exit codes: 0 all passed, 1 a check failed, 2 the suite or its setup failed.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -33,8 +34,9 @@ for vo in "$@"; do
     fi
     code=$?
     case "$code" in
+        0|1) ;;
         124) echo "FAIL mpv did not exit within $TIMEOUT s"; code=2 ;;
-        3) code=2 ;; # the suite's watchdog
+        *) code=2 ;; # watchdog (3), suite error, or mpv's own exit codes
     esac
 
     if [ -f "$pidfile" ]; then
