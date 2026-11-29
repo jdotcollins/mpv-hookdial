@@ -27,6 +27,14 @@ MPV=/path/to/mpv tests/run.sh           # Linux, macOS
 tests/run.ps1 -Mpv C:\path\to\mpv.com   # Windows
 ```
 
+The integration suite drives the real script on both GPU renderers and checks pixels. It
+opens a small mpv window, so it needs a GPU and a desktop session:
+
+```sh
+MPV=/path/to/mpv tests/integration/run.sh                 # Linux, macOS
+tests/integration/run.ps1 -Mpv C:\path\to\mpv.com      # Windows
+```
+
 `tests/tools/fixture_check.lua` checks the fixture shaders against a real GPU renderer; see
 the comment at its top.
 

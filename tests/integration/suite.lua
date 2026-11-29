@@ -1,0 +1,280 @@
+-- hookdial integration suite: drives the real script on a real renderer and checks pixels.
+--
+-- Run with tests/integration/run.ps1 or run.sh, which start mpv once per renderer:
+--   mpv --no-config --vo=<gpu-next|gpu> --script=hookdial --script=tests/integration/suite.lua
+--       av://lavfi:color=c=0x808080:size=320x240:rate=30
+-- The source is a flat grey frame (128). Every test shader multiplies it by a value, so the
+-- centre pixel of a `screenshot-raw video` (which includes glsl-shaders) shows what mpv
+-- applied. Prints "[suite] PASS ..." / "FAIL ..." / "SKIP ..." lines and quits with 0 when
+-- everything passed, 1 on a failure, 2 on a suite error, 3 when the watchdog fires.
+
+local mp = require("mp")
+local utils = require("mp.utils")
+
+local WATCHDOG = 90
+local GREY = 128
+
+local source = debug.getinfo(1, "S").source:gsub("^@", "")
+local root = utils.join_path(utils.getcwd(), source):gsub("\\", "/"):gsub("/tests/integration/suite%.lua$", "")
+local tmp = root .. "/tests/tmp"
+local shaders = root .. "/tests/integration/shaders"
+
+local fails, passes, logs = 0, 0, {}
+
+local function read(path)
+    local f = io.open(path, "rb")
+    if not f then
+        return nil
+    end
+    local s = f:read("*a")
+    f:close()
+    return s
+end
+
+local function write(path, text)
+    local f = assert(io.open(path, "wb"))
+    f:write(text)
+    f:close()
+end
+
+local function check(ok, what)
+    if ok then
+        passes = passes + 1
+    else
+        fails = fails + 1
+    end
+    print((ok and "PASS " or "FAIL ") .. what)
+end
+
+local function skip(what)
+    print("SKIP " .. what)
+end
+
+-- The centre pixel's red value (the frame is grey, so one channel is enough), or nil.
+local function pixel()
+    local s = mp.command_native({ "screenshot-raw", "video", "bgra" })
+    if not s or not s.data then
+        return nil
+    end
+    local off = math.floor(s.h / 2) * s.stride + math.floor(s.w / 2) * 4
+    return s.data:byte(off + 3)
+end
+
+-- Sum of the pass counters in vo-passes; it only grows while frames are rendered.
+local function rendered()
+    local p = mp.get_property_native("vo-passes") or {}
+    local n = 0
+    for _, kind in ipairs({ "fresh", "redraw" }) do
+        for _, e in ipairs(p[kind] or {}) do
+            n = n + (e.count or 0)
+        end
+    end
+    return n
+end
+
+-- Coroutine helpers: the suite body runs as a coroutine resumed by timers.
+local co
+
+local function sleep(seconds)
+    mp.add_timeout(seconds, function()
+        local ok, err = coroutine.resume(co)
+        if not ok then
+            print("FAIL suite error: " .. tostring(err))
+            mp.command("quit 2")
+        end
+    end)
+    coroutine.yield()
+end
+
+-- Polls fn every 0.1 s until it returns a truthy value or timeout seconds pass.
+local function wait_for(fn, timeout)
+    local deadline = mp.get_time() + (timeout or 3)
+    while true do
+        local v = fn()
+        if v or mp.get_time() > deadline then
+            return v
+        end
+        sleep(0.1)
+    end
+end
+
+local function near(a, b, tol)
+    return a ~= nil and math.abs(a - b) <= (tol or 2)
+end
+
+local function expect_pixel(want, what, timeout)
+    local got
+    wait_for(function()
+        got = pixel()
+        return near(got, want)
+    end, timeout)
+    check(near(got, want), string.format("%s: pixel %s, want %d", what, tostring(got), want))
+end
+
+local function key(k)
+    mp.command("keypress " .. k)
+end
+
+local function hookdial(...)
+    mp.commandv("script-message-to", "hookdial", ...)
+end
+
+local function opts()
+    return mp.get_property("glsl-shader-opts", "")
+end
+
+local function shader_list()
+    return mp.get_property_native("glsl-shaders") or {}
+end
+
+local function logged(pattern)
+    for _, l in ipairs(logs) do
+        if l:find(pattern) then
+            return l
+        end
+    end
+end
+
+-- Puts working copies of the integration shaders under tests/tmp and loads one of them.
+local function use(name)
+    hookdial("close")
+    local path = tmp .. "/" .. name .. ".glsl"
+    write(path, read(shaders .. "/" .. name .. ".glsl"))
+    mp.set_property_native("glsl-shaders", { path })
+    sleep(0.3)
+    return path
+end
+
+local function suite()
+    local vo = mp.get_property("current-vo")
+    print("renderer " .. tostring(vo) .. ", mpv " .. mp.get_property("mpv-version", "?"))
+    write(tmp .. "/integration.pid", tostring(utils.getpid()))
+
+    -- 1. //!PARAM values apply live through glsl-shader-opts.
+    use("gain")
+    expect_pixel(GREY, "gain shader at its default")
+    hookdial("open")
+    sleep(0.3)
+    key("Down")
+    key("Shift+Right")
+    expect_pixel(154, "Shift+Right steps gain to 1.2")
+    check(opts() == "gain/gain=1.2", "glsl-shader-opts is " .. opts())
+
+    -- 2. The user's own glsl-shader-opts entry becomes the default; r goes back to it.
+    hookdial("close")
+    mp.set_property("glsl-shader-opts", "gain/gain=0.5")
+    sleep(0.2)
+    hookdial("open")
+    sleep(0.3)
+    expect_pixel(64, "the user's gain/gain=0.5 is used")
+    key("Down")
+    key("Shift+Right")
+    expect_pixel(90, "stepping from the user's value")
+    key("r")
+    expect_pixel(64, "r resets to the user's value")
+    check(opts() == "gain/gain=0.5", "the user's entry is all that is left: " .. opts())
+
+    -- 3. Paused video redraws after a glsl-shader-opts change (spec section 9), so main needs
+    -- no forced redraw. The menu is closed first: redrawing the overlay also renders a frame.
+    -- A screenshot renders its own frame, so the check reads vo-passes, not pixels.
+    hookdial("close")
+    mp.set_property_bool("pause", true)
+    sleep(1.0)
+    local before = rendered()
+    sleep(0.5)
+    local idle = rendered()
+    if idle ~= before then
+        skip("paused redraw: the renderer kept drawing while paused, so a redraw can't be told apart")
+    else
+        mp.set_property("glsl-shader-opts", "gain/gain=0.7")
+        sleep(0.5)
+        check(rendered() > idle, "a glsl-shader-opts change while paused renders a frame")
+        expect_pixel(90, "the paused frame shows the new value")
+    end
+    mp.set_property_bool("pause", false)
+    sleep(0.2)
+    mp.set_property("glsl-shader-opts", "")
+    sleep(0.2)
+
+    -- 4. A #define change swaps in a copy; the original file is not touched.
+    local define = use("gain_define")
+    local original = read(define)
+    hookdial("open")
+    sleep(0.3)
+    key("Down")
+    key("Shift+Right")
+    expect_pixel(154, "#define amount stepped to 1.2", 4)
+    local list = shader_list()
+    check(list[1] and list[1]:find("gain_define%.hd%d+x%d+$") ~= nil, "a copy is in glsl-shaders: " .. tostring(list[1]))
+    check(read(define) == original, "the user's file is unchanged")
+
+    -- 5. Hot reload keeps the #define value and picks up the edit.
+    hookdial("watch", "on")
+    sleep(0.3)
+    write(define, (original:gsub("c%.rgb %* amount", "c.rgb * amount * 0.5")))
+    expect_pixel(77, "an edit is reloaded with amount still 1.2", 5)
+
+    -- 6. A compile error names the shader and the line in the user's file.
+    local broken = original:gsub("return vec4", "retrun vec4")
+    local line = 0
+    for l in (broken .. "\n"):gmatch("(.-)\n") do
+        line = line + 1
+        if l:find("retrun", 1, true) then
+            break
+        end
+    end
+    write(define, broken)
+    local msg = wait_for(function()
+        return logged("gain_define: line %d+:")
+    end, 5)
+    check(msg ~= nil and msg:find("line " .. line .. ":", 1, true) ~= nil,
+        "compile error reported at line " .. line .. ": " .. tostring(msg))
+    write(define, original)
+    expect_pixel(154, "fixing the file recovers", 5)
+    hookdial("watch", "off")
+
+    -- 7. CONSTANT params recompile (gpu-next only).
+    if vo == "gpu-next" then
+        use("gain_constant")
+        hookdial("open")
+        sleep(0.3)
+        key("Down")
+        key("Shift+Right")
+        expect_pixel(154, "CONSTANT gain recompiled at 1.2", 4)
+    else
+        skip("CONSTANT params need gpu-next")
+    end
+
+    hookdial("close")
+    mp.set_property_native("glsl-shaders", {})
+    print(string.format("RESULT %d passed, %d failed", passes, fails))
+    mp.command("quit " .. (fails == 0 and 0 or 1))
+end
+
+mp.enable_messages("warn")
+mp.register_event("log-message", function(m)
+    if m.prefix == "hookdial" then
+        logs[#logs + 1] = (m.text:gsub("%s+$", ""))
+    end
+end)
+
+mp.add_timeout(WATCHDOG, function()
+    print("FAIL watchdog: the suite did not finish in " .. WATCHDOG .. " s")
+    mp.command("quit 3")
+end)
+
+local started = false
+mp.register_event("file-loaded", function()
+    if started then
+        return
+    end
+    started = true
+    co = coroutine.create(suite)
+    mp.add_timeout(0.5, function()
+        local ok, err = coroutine.resume(co)
+        if not ok then
+            print("FAIL suite error: " .. tostring(err))
+            mp.command("quit 2")
+        end
+    end)
+end)
