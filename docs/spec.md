@@ -370,19 +370,28 @@ Mapping an event to a shader:
 
 - Compile error: take line N of the dump (on gpu-next from the `fragment shader source:`
   section, or `compute shader source:` for a compute pass; on vo=gpu the `GLSL source:`
-  section), trim trailing space, and find the first shader whose text has a line equal to
-  it (also trimmed). That gives `shader`, `source` and the user's `line`. No match: `shader`
-  and `line` stay nil, the message is kept.
+  section), trim trailing space, and find a shader whose text has a line equal to it (also
+  trimmed). Score each candidate by the run of consecutive dump lines through N that line up
+  with consecutive lines of the shader's text. A run counts when it has at least three lines
+  or covers a whole body (the shader lines just outside it are `//!` directives or the ends
+  of the file); the longest run wins, ties go to the first shader and its first line. This
+  keeps a line two shaders share (a `return`, a brace) from naming the wrong one. That gives
+  `shader`, `source` and the user's `line`. No match: `shader` and `line` stay nil, the
+  message is kept. When shaderc reports several errors before the dump, the first is kept.
 - gpu-next parse error: the shader whose lines match the dump after
   `Failed to parse user shader:`. `line` stays nil (libplacebo doesn't say).
-- vo=gpu parse error: no dump and no file name. If the message names a param (`'<p>'`) and
-  exactly one loaded shader declares a param of that name, that shader. Otherwise, if exactly
+- vo=gpu parse error: no dump and no file name. If the message names a param (only
+  `Missing type for param '<p>'`, `ENUM parameter '<p>'`, `Value of ... for option '<p>'`
+  and `Invalid value for option '<p>'` do; the quoted text of `Unrecognized command` and
+  `Unrecognized PARAM TYPE` is not a param) and exactly one loaded shader declares a param
+  of that name, that shader. Otherwise, if exactly
   one loaded shader has parse errors or requires gpu-next, that shader. Otherwise nil.
   `Value of ... out of range` and `Invalid value for option` are also what mpv logs for a bad
   `glsl-shader-opts` value; hookdial never writes one (it clamps), so these are treated as
   parse errors of the shader that declares `<p>`.
 - An event is emitted when the dump that completes it ends: on the next line that is not a
-  dump line, or on `flush()`.
+  dump line, or on `flush()`. A gpu-next candidate message with no `Failed to parse user
+  shader:` after it is not a shader error and is dropped by `flush()`.
 - `message` for a compile error is the text after `error: `, with a leading `'' :` (an
   empty token) removed and runs of spaces collapsed: `input:81: error: '' :  syntax error,
   unexpected RETURN` → `syntax error, unexpected RETURN`. Other messages are the line as
