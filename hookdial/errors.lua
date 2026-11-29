@@ -27,13 +27,23 @@ local GPU_PARSE_PATTERNS = {
     "^Unrecognized PARAM TYPE: '.-'!$",
     "^Missing type for param '.-'$",
     "^Unrecognized command '.-'!$",
-    "^Error while parsing PARAM .+!$",
+    "^Error while parsing .+!$", -- PARAM, OFFSET, WIDTH, HEIGHT, WHEN, COMPONENTS, COMPUTE, SIZE
+    "^Error while parsing TEXTURE body: ",
     "^ENUM parameter '.+",
     "^Missing initial parameter value!$",
     "^Expected PARAM header!$",
     "^Shader defines too many parameters!$",
     "^Value of .+ for option '(.-)' out of range %[.+",
     "^Invalid value for option '(.-)': '.-'$",
+    "^Passes may only hook up to %d+ textures!$",
+    "^Passes may only bind up to %d+ textures!$",
+    "^Invalid COMPONENTS: %-?%d+$",
+    "^Unrecognized/unavailable FORMAT name: '.-'!$",
+    "^Unrecognized FILTER: '.-'!$",
+    "^Unrecognized BORDER: '.-'!$",
+    "^No FORMAT specified%.$",
+    "^The specified texture format cannot be filtered!$",
+    "^Shader TEXTURE size mismatch: got %d+ bytes, expected %d+!$",
 }
 
 -- The formats that name a param; other quoted strings (a TYPE, a command) are not params.
