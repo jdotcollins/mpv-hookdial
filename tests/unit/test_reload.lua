@@ -106,6 +106,32 @@ return function(t)
         r:cleanup()
     end)
 
+    t.test("is_absolute", function()
+        for _, p in ipairs({ "/home/x", "C:\\x", "c:/x", "\\\\server\\share" }) do
+            t.eq(reload.is_absolute(p), true, p)
+        end
+        for _, p in ipairs({ "script-opts/x.json", "x", "C:x", "" }) do
+            t.eq(reload.is_absolute(p), false, p)
+        end
+    end)
+
+    t.test("ensure_dir creates missing folders with their parents, and accepts existing ones", function()
+        local r = new()
+        -- A new name each run: Lua can't remove a folder on Windows, and tests/tmp is ignored.
+        local base = string.format("%s/ensure_%d_%d", dir, os.time(), math.random(1e6))
+        local nested = base .. "/with space/script-opts"
+        t.eq(utils.file_info(nested), nil)
+        t.eq(r:ensure_dir(nested), true)
+        t.eq(utils.file_info(nested).is_dir, true)
+        write(nested .. "/x.json", "{}")
+        t.eq(read(nested .. "/x.json"), "{}")
+        t.eq(r:ensure_dir(nested), true, "an existing folder is fine")
+        local ok, err = r:ensure_dir(nested .. "/x.json")
+        t.eq(ok, false, "a file is not a folder")
+        t.ok(err and err:find("is a file", 1, true), err)
+        os.remove(nested .. "/x.json")
+    end)
+
     t.test("swap follows old when the list moved, and fails when old is gone", function()
         local r = new()
         mp.set_property_native("glsl-shaders", { "new.glsl", "a.glsl", "b.glsl" })

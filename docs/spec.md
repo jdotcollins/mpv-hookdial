@@ -436,6 +436,9 @@ r:swap(index, path, old) -> bool    -- replaces entry index of glsl-shaders with
 r:prune() -> n                      -- delete copies not in glsl-shaders now (a failed swap, or
                                     -- an outside change dropped them); main calls it on every
                                     -- glsl-shaders change
+r:ensure_dir(dir) -> true | false, err  -- create dir and missing parents (subprocess mkdir:
+                                    -- mpv's Lua has no mkdir); main uses it for ~~/script-opts
+reload.is_absolute(path) -> bool    -- false for the relative path expand-path gives ~~ under --no-config
 r:caused(list) -> bool              -- list is one of the last 8 lists swap set
 r:source_of(path) -> path           -- the real file behind a hookdial copy; identity otherwise
 r:is_ours(path) -> bool

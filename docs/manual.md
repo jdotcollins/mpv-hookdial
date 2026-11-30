@@ -106,7 +106,9 @@ compile, the error and its line show in the menu; fix and save again.
 **s** saves the current values of the selected row's shader under a name you type; **l**
 lists that shader's presets to load one; **d** lists them to delete one (there is no
 undo). Presets are stored by shader file name in
-`~~/script-opts/hookdial-presets.json`, so they follow a shader that moves to another folder.
+`~~/script-opts/hookdial-presets.json` (hookdial creates the `script-opts` folder if it is
+missing), so they follow a shader that moves to another folder. Presets can't be saved when
+mpv runs with `--no-config`.
 Values a newer version of the shader no longer has are skipped, and values outside new
 bounds are clamped.
 
