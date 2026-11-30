@@ -18,6 +18,9 @@
 --   errors          parse errors mpv would also reject; tests compare only `kind` and `line`.
 --                   Kind "trailing_text" fails on gpu-next only (vo=gpu ignores that text).
 --   requires_gpu_next  true when any param is CONSTANT, DYNAMIC or uint (vo=gpu rejects those)
+--   gpu_next_reason    "params" when that is why; "builtin" (with gpu_next_builtin, the name)
+--                      when the shader calls linearize() or delinearize() without defining
+--                      it (vo=gpu loads it, but it does not compile); nil otherwise
 --
 -- `loads` was measured with tests/tools/fixture_check.lua on mpv v0.42.0-38 + libplacebo 7.391.
 
@@ -146,6 +149,7 @@ return {
             skipped_defines = none,
             errors = none,
             requires_gpu_next = true,
+            gpu_next_reason = "params",
         },
     },
 
@@ -169,6 +173,7 @@ return {
             skipped_defines = none,
             errors = none,
             requires_gpu_next = true,
+            gpu_next_reason = "params",
         },
     },
 
@@ -192,6 +197,7 @@ return {
             skipped_defines = none,
             errors = none,
             requires_gpu_next = true,
+            gpu_next_reason = "params",
         },
     },
 

@@ -61,6 +61,41 @@ return function(t)
         t.eq(r.requires_gpu_next, true)
     end)
 
+    t.test("calling linearize() or delinearize() needs gpu-next; comments and own definitions do not", function()
+        local hook = "//!HOOK MAIN\n//!BIND HOOKED\n"
+        local r = params.parse(hook .. "vec4 hook() { return linearize(HOOKED_tex(HOOKED_pos)); }\n")
+        t.eq(r.requires_gpu_next, true)
+        t.eq(r.gpu_next_reason, "builtin")
+        t.eq(r.gpu_next_builtin, "linearize")
+        r = params.parse(hook .. "vec4 hook() { vec4 c = HOOKED_tex(HOOKED_pos); return delinearize (c); }\n")
+        t.eq(r.gpu_next_builtin, "delinearize")
+        -- mentioned only in comments
+        r = params.parse(
+            "// uses libplacebo's linearize() builtin\n"
+                .. hook
+                .. "/* delinearize(x) */ vec4 hook() { return HOOKED_tex(HOOKED_pos); }\n"
+        )
+        t.eq(r.requires_gpu_next, false)
+        t.eq(r.gpu_next_reason, nil)
+        -- the shader defines its own
+        r = params.parse(
+            hook
+                .. "vec4 linearize(vec4 c) { return c * c; }\nvec4 hook() { return linearize(HOOKED_tex(HOOKED_pos)); }\n"
+        )
+        t.eq(r.requires_gpu_next, false)
+        -- another name that ends in linearize is not the builtin
+        r = params.parse(hook .. "vec4 hook() { return my_linearize(HOOKED_tex(HOOKED_pos)); }\n")
+        t.eq(r.requires_gpu_next, false)
+    end)
+
+    t.test("gpu-next params take precedence over a builtin as the reason", function()
+        local r = params.parse(
+            "//!PARAM a\n//!TYPE CONSTANT float\n1.0\n\n//!HOOK MAIN\n//!BIND HOOKED\n"
+                .. "vec4 hook() { return linearize(HOOKED_tex(HOOKED_pos)) * a; }\n"
+        )
+        t.eq(r.gpu_next_reason, "params")
+    end)
+
     t.test("a bad TYPE is bad_type", function()
         for _, ty in ipairs({ "double", "ENUM", "CONSTANT", "float int", "DYNAMIC DEFINE" }) do
             local r = params.parse("//!PARAM a\n//!TYPE " .. ty .. "\n1\n")

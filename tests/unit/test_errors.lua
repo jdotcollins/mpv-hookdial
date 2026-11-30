@@ -176,6 +176,22 @@ return function(t)
         t.eq(events[1].shader, nil)
     end)
 
+    t.test("vo=gpu: errors from shaders known to need gpu-next are marked expected", function()
+        local msg = { prefix = "vo/gpu", level = "error", text = "Unrecognized PARAM TYPE: 'CONSTANT float'!\n" }
+        -- two candidates, both explained: no shader, but expected
+        local events = feed_all(errors.new({ shader("param_constant"), shader("param_dynamic") }), { msg })
+        t.eq(#events, 1)
+        t.eq(events[1].shader, nil)
+        t.eq(events[1].expected, true)
+        -- one candidate: attributed and expected
+        events = feed_all(errors.new({ shader("param_constant"), shader("param_float") }), { msg })
+        t.eq(events[1].shader, "param_constant")
+        t.eq(events[1].expected, true)
+        -- a candidate with real parse errors is not explained
+        events = feed_all(errors.new({ shader("param_constant"), shader("broken_param") }), { msg })
+        t.eq(events[1].expected, nil)
+    end)
+
     t.test("format", function()
         t.eq(
             errors.format({ kind = "compile", shader = "param_float", line = 12, message = "boom" }),

@@ -265,7 +265,13 @@ function M:rows()
                 end
             elseif s.parse.requires_gpu_next and self.config.vo == "gpu" then
                 head.status = "unsupported"
-                msgs[#msgs + 1] = "needs vo=gpu-next (uses CONSTANT, DYNAMIC or uint parameters)"
+                if s.parse.gpu_next_reason == "builtin" then
+                    msgs[#msgs + 1] = "needs vo=gpu-next (calls "
+                        .. s.parse.gpu_next_builtin
+                        .. "(), which vo=gpu lacks)"
+                else
+                    msgs[#msgs + 1] = "needs vo=gpu-next (uses CONSTANT, DYNAMIC or uint parameters)"
+                end
             else
                 show_values = true
                 if s.status then
