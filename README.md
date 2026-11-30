@@ -42,6 +42,11 @@ MPV=/path/to/mpv tests/integration/run.sh                 # Linux, macOS
 tests/integration/run.ps1 -Mpv C:\path\to\mpv.com          # Windows
 ```
 
+`tests/stress/run.ps1` (Windows) runs hookdial under random input for a set time on both
+renderers, in its own mpv with an isolated config folder, and checks for script errors,
+leaked shader copies, a stuck menu and memory growth; see the comment at the top of
+`tests/stress/stress.lua`.
+
 `tests/tools/fixture_check.lua` checks the fixture shaders against a real GPU renderer; see
 the comment at its top.
 
