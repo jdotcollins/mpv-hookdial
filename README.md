@@ -57,6 +57,11 @@ leaked shader copies, a stuck menu and memory growth; see the comment at the top
 `tests/tools/fixture_check.lua` checks the fixture shaders against a real GPU renderer; see
 the comment at its top.
 
+`tests/tools/cost.ps1 -Dir <folder of shaders>` measures what each shader costs the GPU per
+frame, from mpv's own pass timers, with a 1080p video shrunk into a 640x360 window and a 360p
+video enlarged to 1280x720. It writes `tests/tmp/cost/cost-<scenario>-<vo>.tsv`; see the
+comment at the top of `tests/tools/cost.lua`.
+
 Contributions arrive as pull requests against `main`. Read section 8 of the spec first.
 
 ## License
