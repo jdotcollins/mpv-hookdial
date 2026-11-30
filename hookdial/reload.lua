@@ -129,6 +129,26 @@ function M:swap(index, path, old)
     return true
 end
 
+-- Deletes this session's copies that are not in glsl-shaders now: a copy whose swap failed,
+-- or one an outside change took out of the list. Reads the current list rather than taking
+-- one, because property observers can deliver an older list than the one swap just set.
+-- Returns how many were deleted.
+function M:prune()
+    local inlist = {}
+    for _, p in ipairs(self.mp.get_property_native("glsl-shaders") or {}) do
+        inlist[p] = true
+    end
+    local n = 0
+    for path in pairs(self.copies) do
+        if not inlist[path] then
+            os.remove(path)
+            self.copies[path] = nil
+            n = n + 1
+        end
+    end
+    return n
+end
+
 -- True when list is one this module set, so main can ignore the property change it caused.
 -- A match is consumed with every older entry, so a later change from outside that happens
 -- to recreate one of these lists is not mistaken for ours.

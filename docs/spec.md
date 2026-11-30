@@ -427,6 +427,9 @@ r:copy(source, text) -> path|nil, err  -- writes <dir>/<basename without ext>.hd
 r:swap(index, path, old) -> bool    -- replaces entry index of glsl-shaders with path; when old is
                                     -- given and entry index is not old, the entry equal to old;
                                     -- false when there is none. A copy that leaves the list is deleted.
+r:prune() -> n                      -- delete copies not in glsl-shaders now (a failed swap, or
+                                    -- an outside change dropped them); main calls it on every
+                                    -- glsl-shaders change
 r:caused(list) -> bool              -- list is one of the last 8 lists swap set
 r:source_of(path) -> path           -- the real file behind a hookdial copy; identity otherwise
 r:is_ours(path) -> bool

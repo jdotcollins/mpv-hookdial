@@ -184,6 +184,8 @@ local function write_copy(i)
         state.status[sh.source] = nil
         state.m:set_status(i, nil)
         collector:set_shaders(error_shaders())
+    else
+        r:prune() -- the copy never made it into the list
     end
 end
 
@@ -716,6 +718,7 @@ ui = ui_osd.new({
 -- Observers ------------------------------------------------------------------------------------
 
 mp.observe_property("glsl-shaders", "native", function(_, list)
+    r:prune() -- copies that left the list, also through outside changes
     if not state.m or r:caused(list) then
         return
     end
