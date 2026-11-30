@@ -73,6 +73,20 @@ return function(t)
         t.eq({ ui.window(0, 1, 10, nil) }, { 1, 0 })
     end)
 
+    t.test("with no rows, 'no shaders loaded' sits above the key hints, not on them", function()
+        local out = ui.render(view({}, 1), with_layout({}))
+        local function y_of(s)
+            for line in out:gmatch("[^\n]+") do
+                if line:find(s, 1, true) then
+                    return tonumber(line:match("\\pos%(%d+,(%d+)%)"))
+                end
+            end
+        end
+        local empty_y, hint_y = y_of("no shaders loaded"), y_of("Up/Down move")
+        t.ok(empty_y and hint_y, "both lines are drawn")
+        t.ok(hint_y - empty_y >= layout.font_size, string.format("empty at %s, hints at %s", empty_y, hint_y))
+    end)
+
     t.test("render returns ASS text with the title, visible labels and values", function()
         local out = ui.render(view(rows(30), 1), with_layout({ first = 1 }))
         t.eq(type(out), "string")

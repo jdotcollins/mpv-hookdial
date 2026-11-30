@@ -143,7 +143,8 @@ function M.render(view, layout)
     local rows_y = title_y + title_h
     local sel_row = rows[view.selected or 0]
     local help = sel_row and sel_row.desc and sel_row.kind ~= "shader" and sel_row.desc or nil
-    local foot_y = rows_y + nvis * row_h + math.floor(fs * 0.25)
+    -- An empty list still takes one row, for the "no shaders loaded" line.
+    local foot_y = rows_y + math.max(nvis, 1) * row_h + math.floor(fs * 0.25)
     local foot_h = line_h * (2 + ((view.footer or "") ~= "" and 1 or 0) + (help and 1 or 0))
     local panel_h = math.min(height, foot_y + foot_h + math.floor(pad * 0.6))
 
@@ -248,7 +249,7 @@ function M.render(view, layout)
     end
 
     if nvis == 0 then
-        text(pad, rows_y, fs, COLOR.dim, false, "no shaders loaded")
+        text(pad, rows_y + math.floor((row_h - fs) * 0.5), fs, COLOR.dim, false, "no shaders loaded")
     end
 
     -- Footer: the selected row's description, key hints, then the view's own footer note.
