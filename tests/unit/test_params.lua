@@ -80,7 +80,8 @@ return function(t)
         -- the shader defines its own
         r = params.parse(
             hook
-                .. "vec4 linearize(vec4 c) { return c * c; }\nvec4 hook() { return linearize(HOOKED_tex(HOOKED_pos)); }\n"
+                .. "vec4 linearize(vec4 c) { return c * c; }\n"
+                .. "vec4 hook() { return linearize(HOOKED_tex(HOOKED_pos)); }\n"
         )
         t.eq(r.requires_gpu_next, false)
         -- another name that ends in linearize is not the builtin
