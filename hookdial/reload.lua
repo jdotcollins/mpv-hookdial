@@ -50,6 +50,43 @@ function M.new(config)
     return self
 end
 
+-- True for "/x", "C:\x", "C:/x" and "\\server\x". expand-path gives a relative path for ~~
+-- when mpv runs without a config folder (--no-config).
+function M.is_absolute(path)
+    return path:match("^[/\\]") ~= nil or path:match("^%a:[/\\]") ~= nil
+end
+
+-- Makes sure dir exists, creating it and any missing parents. mpv's Lua API has no mkdir,
+-- so this runs the system's (cmd's mkdir on Windows, mkdir -p elsewhere). Returns true, or
+-- false and a message.
+function M:ensure_dir(dir)
+    local info = self.utils.file_info(dir)
+    if info then
+        if info.is_dir then
+            return true
+        end
+        return false, dir .. " is a file"
+    end
+    local args
+    if package.config:sub(1, 1) == "\\" then
+        args = { "cmd", "/d", "/c", "mkdir", (dir:gsub("/", "\\")) }
+    else
+        args = { "mkdir", "-p", dir }
+    end
+    pcall(self.mp.command_native, {
+        name = "subprocess",
+        args = args,
+        playback_only = false,
+        capture_stdout = true,
+        capture_stderr = true,
+    })
+    info = self.utils.file_info(dir)
+    if info and info.is_dir then
+        return true
+    end
+    return false, "cannot create " .. dir
+end
+
 function M:expand(path)
     local ok, out = pcall(self.mp.command_native, { "expand-path", path })
     return ok and type(out) == "string" and out or path

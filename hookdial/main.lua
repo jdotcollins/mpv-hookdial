@@ -414,6 +414,14 @@ end
 
 local function save_store()
     local path = presets_path()
+    if not reload.is_absolute(path) then
+        return false, "mpv has no config folder (started with --no-config?)"
+    end
+    -- ~~/script-opts does not exist in many installs.
+    local dir_ok, derr = r:ensure_dir(path:match("^(.*)[/\\][^/\\]*$"))
+    if not dir_ok then
+        return false, derr
+    end
     local json, err = utils.format_json(presets.to_table(state.store))
     if not json then
         return false, err
