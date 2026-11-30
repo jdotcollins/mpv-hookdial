@@ -403,6 +403,40 @@ function M:values(i)
     return out
 end
 
+-- Every value of shader i in declaration order, params and #defines alike, for other scripts
+-- (docs/api.md). ENUM values are names; an ENUM has no min or max.
+function M:describe(i)
+    local out = {}
+    local s = self.shaders[i]
+    if not s then
+        return out
+    end
+    for _, key in ipairs(s.order) do
+        local v = s.values[key]
+        local e = {
+            kind = v.kind,
+            name = v.name,
+            value = to_external(v, v.current),
+            default = to_external(v, v.default),
+            changed = v.current ~= v.default,
+            desc = v.rec.desc,
+        }
+        if v.kind == "param" then
+            e.type = v.rec.type
+        end
+        if v.is_enum then
+            e.enum = {}
+            for n, name in ipairs(v.rec.enum) do
+                e.enum[n] = name
+            end
+        else
+            e.min, e.max = v.rec.min, v.rec.max
+        end
+        out[#out + 1] = e
+    end
+    return out
+end
+
 function M:apply(i, values)
     local s = self.shaders[i]
     if not s then
