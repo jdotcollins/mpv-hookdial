@@ -148,7 +148,13 @@ params.format_number(value, is_int) -> string
     reported (mpv stops at the first). Exception: `trailing_text` keeps the param, because
     vo=gpu loads that shader; the model treats `trailing_text` as an error only on
     gpu-next.
-11. `requires_gpu_next` is true if any param has a qualifier or type `uint`.
+11. `requires_gpu_next` is true if any param has a qualifier or type `uint`
+    (`gpu_next_reason = "params"`: vo=gpu rejects the file), or if the shader calls
+    libplacebo's `linearize()` or `delinearize()` outside comments without defining a
+    function of that name (`gpu_next_reason = "builtin"`, `gpu_next_builtin` = the name:
+    vo=gpu loads the file but the GLSL does not compile). On vo=gpu the menu shows such a
+    shader as "needs vo=gpu-next", and mpv's errors for it are marked `expected` by
+    `errors` and not reported again.
 
 `#define` rules (collected for every shader; the model decides whether to show them):
 

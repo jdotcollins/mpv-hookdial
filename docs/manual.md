@@ -155,8 +155,10 @@ is `yes` while the menu holds the keyboard.
 - Two saves within one second that leave the file the same size can be missed by hot reload.
 - mpv keeps the text of every reloaded version in memory until the video output restarts:
   a few KB per reload.
-- `vo=gpu` supports only `float`, `int`, `DEFINE` and ENUM params. Shaders using CONSTANT,
-  DYNAMIC or `uint` fail to load there; hookdial says "needs vo=gpu-next".
+- Some shaders only run on `vo=gpu-next` (mpv's default): those with CONSTANT, DYNAMIC or
+  `uint` params, and those that call libplacebo's `linearize()` or `delinearize()` (many
+  CRT shaders do). On `vo=gpu` mpv cannot load them, so hookdial shows "needs vo=gpu-next"
+  on their row and no sliders.
 - Only Windows is tested so far. Compile errors from OpenGL drivers on Linux and macOS are
   recognised on a best-effort basis; please send a log if they show without a line number.
 

@@ -349,22 +349,37 @@ end
 
 -- Errors ---------------------------------------------------------------------------------------
 
+-- mpv logs a failing shader's error again on every rebuild; hookdial warns once per text
+-- (the set is cleared when it gets large, so the log can't stay silent for good).
+local warned, nwarned = {}, 0
+
 local function on_error_events(events)
+    local changed = false
     for _, e in ipairs(events) do
-        local text = errors.format(e)
-        mp.msg.warn(text)
-        if e.source then
-            state.status[e.source] = { status = "failed", message = text }
-            for i, sh in ipairs(state.shaders) do
-                if sh.source == e.source and state.m then
-                    state.m:set_status(i, "failed", text)
+        -- expected: vo=gpu rejecting a shader the menu already marks "needs vo=gpu-next".
+        if not e.expected then
+            local text = errors.format(e)
+            if not warned[text] then
+                if nwarned >= 200 then
+                    warned, nwarned = {}, 0
                 end
+                warned[text], nwarned = true, nwarned + 1
+                mp.msg.warn(text)
             end
-        else
-            state.footer_error = text
+            if e.source then
+                state.status[e.source] = { status = "failed", message = text }
+                for i, sh in ipairs(state.shaders) do
+                    if sh.source == e.source and state.m then
+                        state.m:set_status(i, "failed", text)
+                    end
+                end
+            else
+                state.footer_error = text
+            end
+            changed = true
         end
     end
-    if #events > 0 then
+    if changed then
         refresh()
     end
 end

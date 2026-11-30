@@ -340,6 +340,34 @@ local function resolve_defines(occurrences, order)
     return defines, skipped
 end
 
+-- Functions libplacebo provides to user shaders and mpv's vo=gpu does not.
+local GPU_NEXT_BUILTINS = { "linearize", "delinearize" }
+local GLSL_TYPE = { float = true, double = true, int = true, uint = true, bool = true, void = true }
+
+-- The first gpu-next-only builtin the shader calls without defining it, or nil. Comments are
+-- ignored (shaders often mention these functions in their notes); a definition like
+-- "vec4 linearize(vec4 c)" means the shader brings its own and runs on vo=gpu.
+local function gpu_next_builtin(text)
+    local code = text:gsub("/%*.-%*/", " "):gsub("//[^\n]*", "")
+    for _, name in ipairs(GPU_NEXT_BUILTINS) do
+        if code:find("%f[%w_]" .. name .. "%s*%(") then
+            local defined = false
+            for word in code:gmatch("([%a_][%w_]*)%s+" .. name .. "%s*%(") do
+                if GLSL_TYPE[word] or word:match("^[biud]?vec[234]$") then
+                    defined = true
+                end
+            end
+            if not defined then
+                return name
+            end
+        end
+    end
+    return nil
+end
+
+-- requires_gpu_next: the shader cannot run on vo=gpu. gpu_next_reason says why: "params"
+-- (CONSTANT, DYNAMIC or uint params: vo=gpu rejects the file) or "builtin" (it calls
+-- gpu_next_builtin, e.g. "linearize": vo=gpu loads the file but the GLSL does not compile).
 function M.parse(text)
     local result =
         { params = {}, auto = {}, defines = {}, skipped_defines = {}, errors = {}, requires_gpu_next = false }
@@ -370,6 +398,7 @@ function M.parse(text)
                     result.params[#result.params + 1] = p
                     if p.qualifier or p.type == "uint" then
                         result.requires_gpu_next = true
+                        result.gpu_next_reason = "params"
                     end
                 end
             end
@@ -396,6 +425,14 @@ function M.parse(text)
     end
 
     result.defines, result.skipped_defines = resolve_defines(occurrences, order)
+    if not result.requires_gpu_next then
+        local builtin = gpu_next_builtin(text)
+        if builtin then
+            result.requires_gpu_next = true
+            result.gpu_next_reason = "builtin"
+            result.gpu_next_builtin = builtin
+        end
+    end
     return result
 end
 

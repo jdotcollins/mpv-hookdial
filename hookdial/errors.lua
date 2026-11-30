@@ -219,9 +219,18 @@ local function declares_param(sh, name)
     return false
 end
 
+-- A shader vo=gpu refuses to parse: hookdial's parser found errors, or it has params only
+-- gpu-next accepts. (A shader that only calls a gpu-next builtin parses; it fails to compile.)
 local function has_problem(sh)
     local parse = sh.parse or {}
-    return (parse.errors and #parse.errors > 0) or (parse.requires_gpu_next == true)
+    return (parse.errors and #parse.errors > 0) or (parse.gpu_next_reason == "params")
+end
+
+-- On vo=gpu, an error from a shader already known to need gpu-next tells the user nothing
+-- new: the menu says "needs vo=gpu-next". Such events are marked expected.
+local function gpu_next_only(sh)
+    local parse = sh.parse or {}
+    return parse.requires_gpu_next == true and not (parse.errors and #parse.errors > 0)
 end
 
 -- The same (shader, line, message) within 2 seconds of clock() is reported once: with
@@ -255,6 +264,7 @@ local function emit_compile(self, p, events)
             event.shader = sh.name
             event.source = sh.source
             event.line = uline
+            event.expected = p.vo == "gpu" and gpu_next_only(sh) or nil
         end
     end
     emit(self, event, events)
@@ -302,6 +312,16 @@ local function emit_gpu_parse(self, message, events)
     if count == 1 then
         event.shader = found.name
         event.source = found.source
+        event.expected = gpu_next_only(found) or nil
+    elseif count > 1 then
+        -- Not attributable, but explained when every candidate needs gpu-next anyway.
+        local all = true
+        for _, sh in ipairs(self.shaders) do
+            if has_problem(sh) and not gpu_next_only(sh) then
+                all = false
+            end
+        end
+        event.expected = all or nil
     end
     emit(self, event, events)
 end

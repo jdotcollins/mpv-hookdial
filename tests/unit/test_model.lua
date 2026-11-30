@@ -99,6 +99,19 @@ return function(t)
         t.eq(row(n, "1").status, "failed")
     end)
 
+    t.test("vo=gpu: a shader calling linearize() is unsupported and says why", function()
+        local text = "//!PARAM g\n//!TYPE float\n1.0\n\n//!HOOK MAIN\n//!BIND HOOKED\n"
+            .. "vec4 hook() { return linearize(HOOKED_tex(HOOKED_pos)) * g; }\n"
+        local m = model.new({ defines = "auto", vo = "gpu" })
+        m:load({ { path = "s/crt.glsl", source = "s/crt.glsl", text = text } })
+        t.eq(row(m, "1").status, "unsupported")
+        t.ok(row(m, "1/m/1").message:find("linearize()", 1, true), row(m, "1/m/1").message)
+        local n = model.new({ defines = "auto", vo = "gpu-next" })
+        n:load({ { path = "s/crt.glsl", source = "s/crt.glsl", text = text } })
+        t.eq(row(n, "1").status, nil)
+        t.ok(row(n, "1/p/g") ~= nil)
+    end)
+
     t.test("unreadable shaders and duplicate names", function()
         local m = model.new({ defines = "auto", vo = "gpu-next" })
         m:load({
