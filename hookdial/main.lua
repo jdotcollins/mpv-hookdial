@@ -12,6 +12,7 @@ local presets = require("presets")
 local errors = require("errors")
 local reload = require("reload")
 local ui_osd = require("ui_osd")
+local api = require("api")
 
 local o = {
     watch = false,
@@ -53,6 +54,7 @@ local state = {
     store = nil, -- presets store, read on first use
     console = false, -- the console is asking something; the menu reopens when it closes
     early = {}, -- vo/ error messages logged before the first load; nil after it
+    publishing = false, -- another script asked for user-data/hookdial/shaders (docs/api.md)
 }
 
 local ui
@@ -91,10 +93,18 @@ local function view()
     return { title = "hookdial", rows = rows, selected = state.selected, footer = table.concat(footer, "  ·  ") }
 end
 
+-- user-data/hookdial/shaders, kept current while another script has asked for it.
+local function publish_shaders()
+    if state.publishing and state.m then
+        mp.set_property_native("user-data/hookdial/shaders", api.snapshot(state.m, state.shaders))
+    end
+end
+
 local function refresh()
     if ui and ui:is_open() then
         ui:update(view())
     end
+    publish_shaders()
 end
 
 -- Recomputes the user's own entries when glsl-shader-opts changed from outside: the current
@@ -345,6 +355,7 @@ local function rebuild()
     if r:is_watching() then
         start_watch()
     end
+    publish_shaders()
 end
 
 -- Errors ---------------------------------------------------------------------------------------
@@ -366,6 +377,10 @@ local function on_error_events(events)
                 warned[text], nwarned = true, nwarned + 1
                 mp.msg.warn(text)
             end
+            mp.set_property_native(
+                "user-data/hookdial/last_error",
+                { shader = e.shader, line = e.line, message = e.message, text = text }
+            )
             if e.source then
                 state.status[e.source] = { status = "failed", message = text }
                 for i, sh in ipairs(state.shaders) do
@@ -552,6 +567,47 @@ local function enter_value()
     })
 end
 
+-- Preset actions on shader i, shared by the menu and the script messages. Each returns
+-- ok and a message for the user (nil when there is nothing to say).
+local function save_preset(i, preset)
+    local name = opts.shader_name(state.shaders[i].path)
+    local ok, err = pcall(presets.put, load_store(), name, preset, state.m:values(i))
+    if not ok then
+        return false, (tostring(err):gsub("^.-:%d+: ", ""))
+    end
+    local saved, serr = save_store()
+    if not saved then
+        return false, "cannot write presets: " .. tostring(serr)
+    end
+    return true, "saved preset " .. preset:match("^%s*(.-)%s*$")
+end
+
+local function load_preset(i, preset)
+    local name = opts.shader_name(state.shaders[i].path)
+    local values = presets.get(load_store(), name, preset)
+    if not values then
+        return false, "no preset " .. preset .. " for " .. name
+    end
+    local fitted, skipped = presets.fit(values, state.m:schema(i))
+    handle(state.m:apply(i, fitted), i, nil)
+    if #skipped > 0 then
+        return true, string.format("%d value(s) in the preset did not fit", #skipped)
+    end
+    return true
+end
+
+local function delete_preset(i, preset)
+    local name = opts.shader_name(state.shaders[i].path)
+    if not presets.remove(load_store(), name, preset) then
+        return false, "no preset " .. preset .. " for " .. name
+    end
+    local saved, serr = save_store()
+    if not saved then
+        return false, "cannot write presets: " .. tostring(serr)
+    end
+    return true, "deleted preset " .. preset
+end
+
 local function preset_save()
     local row = selected_row()
     if not row or not row.shader then
@@ -564,17 +620,8 @@ local function preset_save()
     input.get({
         prompt = "Save preset for " .. name .. ": ",
         submit = function(text)
-            local store = load_store()
-            local ok, err = pcall(presets.put, store, name, text, state.m:values(i))
-            if not ok then
-                mp.osd_message("hookdial: " .. tostring(err):gsub("^.-:%d+: ", ""))
-            else
-                local saved, serr = save_store()
-                mp.osd_message(
-                    saved and ("hookdial: saved preset " .. text:match("^%s*(.-)%s*$"))
-                        or ("hookdial: cannot write presets: " .. tostring(serr))
-                )
-            end
+            local _, msg = save_preset(i, text)
+            mp.osd_message("hookdial: " .. msg)
             input.terminate()
         end,
         closed = reopen,
@@ -599,13 +646,9 @@ local function preset_load()
         prompt = "Load preset for " .. name .. ":",
         items = names,
         submit = function(index)
-            local values = presets.get(state.store, name, names[index])
-            if values then
-                local fitted, skipped = presets.fit(values, state.m:schema(i))
-                handle(state.m:apply(i, fitted), i, nil)
-                if #skipped > 0 then
-                    mp.osd_message(string.format("hookdial: %d value(s) in the preset did not fit", #skipped))
-                end
+            local _, msg = load_preset(i, names[index])
+            if msg then
+                mp.osd_message("hookdial: " .. msg)
             end
         end,
         closed = reopen,
@@ -617,7 +660,8 @@ local function preset_delete()
     if not row or not row.shader then
         return
     end
-    local name = opts.shader_name(state.shaders[row.shader].path)
+    local i = row.shader
+    local name = opts.shader_name(state.shaders[i].path)
     local names = presets.names(load_store(), name)
     if #names == 0 then
         mp.osd_message("hookdial: no presets for " .. name)
@@ -629,13 +673,8 @@ local function preset_delete()
         prompt = "Delete preset for " .. name .. ":",
         items = names,
         submit = function(index)
-            if presets.remove(state.store, name, names[index]) then
-                local saved, serr = save_store()
-                mp.osd_message(
-                    saved and ("hookdial: deleted preset " .. names[index])
-                        or ("hookdial: cannot write presets: " .. tostring(serr))
-                )
-            end
+            local _, msg = delete_preset(i, names[index])
+            mp.osd_message("hookdial: " .. msg)
         end,
         closed = reopen,
     })
@@ -667,6 +706,7 @@ local function set_watch(on)
     elseif not on and r:is_watching() then
         r:unwatch()
     end
+    mp.set_property_native("user-data/hookdial/watching", r:is_watching())
     mp.osd_message("hookdial: hot reload " .. (on and "on" or "off"))
     refresh()
 end
@@ -740,12 +780,17 @@ ui = ui_osd.new({
 
 -- Observers ------------------------------------------------------------------------------------
 
+-- Something needs the model kept current: the menu, hot reload or a script reading shaders.
+local function tracking()
+    return ui:is_open() or r:is_watching() or state.publishing
+end
+
 mp.observe_property("glsl-shaders", "native", function(_, list)
     r:prune() -- copies that left the list, also through outside changes
     if not state.m or r:caused(list) then
         return
     end
-    if ui:is_open() or r:is_watching() then
+    if tracking() then
         rebuild()
         refresh()
     end
@@ -756,14 +801,14 @@ mp.observe_property("current-vo", "string", function(_, vo)
         return
     end
     local want = vo == "gpu" and "gpu" or "gpu-next"
-    if want ~= state.m.config.vo and (ui:is_open() or r:is_watching()) then
+    if want ~= state.m.config.vo and tracking() then
         rebuild()
         refresh()
     end
 end)
 
 mp.observe_property("glsl-shader-opts", "string", function()
-    if not state.m or not ui:is_open() then
+    if not state.m or not (ui:is_open() or state.publishing) then
         return
     end
     local current = mp.get_property("glsl-shader-opts", "")
@@ -804,6 +849,84 @@ mp.register_script_message("watch", function(arg)
     end
 end)
 
+-- The API for other scripts (docs/api.md). Commands read the shader files first when
+-- glsl-shaders changed since the last load; invalid ones log a warning and change nothing.
+local commands = {
+    publish = function(cmd)
+        state.publishing = cmd.state == "on"
+        if state.publishing then
+            rebuild()
+            publish_shaders()
+        else
+            mp.del_property("user-data/hookdial/shaders")
+        end
+        return true
+    end,
+    set = function(cmd, i, id)
+        local kind, name = id:match("^%d+/([pd])/(.+)$")
+        local value = parse_input({ kind = kind == "p" and "param" or "define", shader = i, name = name }, cmd.value)
+        if value == nil then
+            return false, "not a valid value for " .. cmd.name .. ": " .. cmd.value
+        end
+        handle(state.m:set(id, value), i, id)
+        return true
+    end,
+    step = function(cmd, i, id)
+        handle(state.m:step(id, cmd.direction, cmd.size), i, id)
+        return true
+    end,
+    reset = function(_, i, id)
+        handle(state.m:reset(id or tostring(i)), i, id)
+        return true
+    end,
+    ["preset-save"] = function(cmd, i)
+        return save_preset(i, cmd.preset)
+    end,
+    ["preset-load"] = function(cmd, i)
+        return load_preset(i, cmd.preset)
+    end,
+    ["preset-delete"] = function(cmd, i)
+        return delete_preset(i, cmd.preset)
+    end,
+}
+
+local function run_command(op, ...)
+    local cmd, err = api.parse(op, { ... })
+    if not cmd then
+        mp.msg.warn(err)
+        return
+    end
+    local i, id
+    if cmd.shader then
+        if stale() then
+            rebuild()
+        end
+        i, err = api.find_shader(state.m, cmd.shader)
+        if i and cmd.name then
+            id, err = api.value_id(state.m, i, cmd.name)
+        end
+        if err then
+            mp.msg.warn(op .. ": " .. err)
+            return
+        end
+    end
+    local ok, msg = commands[op](cmd, i, id)
+    if not ok then
+        mp.msg.warn(op .. ": " .. tostring(msg))
+    elseif msg then
+        mp.msg.info(op .. ": " .. msg)
+    end
+    refresh()
+end
+
+for op in pairs(commands) do
+    mp.register_script_message(op, function(...)
+        run_command(op, ...)
+    end)
+end
+
+mp.set_property_native("user-data/hookdial/api_version", api.VERSION)
+mp.set_property_native("user-data/hookdial/watching", false)
 publish_open()
 
 if o.watch then

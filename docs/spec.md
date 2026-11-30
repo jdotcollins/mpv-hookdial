@@ -54,6 +54,7 @@ hookdial/            the script folder users copy to ~~/scripts/ (mpv loads main
   opts.lua           pure: shader names, glsl-shader-opts keys and strings
   model.lua          pure: shaders, values, stepping, rows for the UI
   presets.lua        pure: preset store and fitting presets to a shader
+  api.lua            pure: commands and published state for other scripts (docs/api.md)
   errors.lua         pure: turn mpv log messages into error events
   reload.lua         mpv: shader copies, glsl-shaders swaps, file polling
   ui_osd.lua         mpv: the built-in ASS overlay (its render function is pure)
@@ -552,9 +553,9 @@ Bindings (remappable in input.conf):
 
 `Alt+h` is unbound in mpv's default input.conf and built-in scripts (checked at 50cc5c9d).
 
-Script messages: `toggle`, `open`, `close`, `reload`, `watch on|off|toggle`. The property
-`user-data/hookdial/open` is `true` while the menu holds the keyboard, else `false`. The full
-documented API for other scripts is v1.0 (task 20).
+Script messages: `toggle`, `open`, `close`, `reload`, `watch on|off|toggle`, plus the API
+commands in section 5.9. The property `user-data/hookdial/open` is `true` while the menu
+holds the keyboard, else `false`.
 
 Options (`script-opts/hookdial.conf`):
 
@@ -591,6 +592,32 @@ Behaviour:
 - `vo/...` error messages logged before the first load (up to 2000) are kept and fed to the
   collector right after it, so errors from mpv's start show on the right shader. Later
   events with no shader show in the footer.
+
+### 5.9 api (pure) — task 20, Claude
+
+The user-facing contract is [docs/api.md](api.md); this section is the module interface.
+
+```
+api.VERSION                    -- 1; published as user-data/hookdial/api_version
+api.parse(op, args)            -> cmd | nil, message
+api.find_shader(m, ref)        -> index | nil, message   (name or 1-based index)
+api.value_id(m, i, name)       -> row id | nil, message  (param first; "p/" or "d/" picks)
+api.snapshot(m, files)         -> array for user-data/hookdial/shaders
+model:describe(i)              -> every value of shader i, params and #defines, ENUMs by name
+```
+
+`main` registers one script message per command in `api.parse`, runs it against the model
+(rebuilding first when `glsl-shaders` is stale) and logs a warning for anything invalid.
+Value changes go through the same `handle` path as the menu, so debouncing, copies and
+`glsl-shader-opts` behave identically. Preset commands share `save_preset`, `load_preset`
+and `delete_preset` with the menu.
+
+- `publish on` sets `state.publishing`; from then on the model is kept current like with
+  the menu open (the `glsl-shaders`, `current-vo` and `glsl-shader-opts` observers rebuild)
+  and every `refresh()` and `rebuild()` sets `user-data/hookdial/shaders`. `publish off`
+  deletes the property.
+- `user-data/hookdial/watching` is set on every watch change; `last_error` on every error
+  event that is not `expected`.
 
 ## 6. Files hookdial writes
 

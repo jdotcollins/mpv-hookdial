@@ -286,6 +286,53 @@ local function suite()
         skip("CONSTANT params need gpu-next")
     end
 
+    -- 8. The API for other scripts (docs/api.md), with the menu closed throughout.
+    check(mp.get_property_native("user-data/hookdial/api_version") == 1, "api_version is 1")
+    use("gain")
+    local function published()
+        local l = mp.get_property_native("user-data/hookdial/shaders")
+        return l and l[1] and l[1].values and l[1].values[1]
+    end
+    hookdial("publish", "on")
+    local v = wait_for(published, 3)
+    check(
+        v ~= nil and v.name == "gain" and v.value == 1 and v.min == 0 and v.max == 2,
+        "publish on lists the shader and its values: " .. utils.format_json(v or {})
+    )
+    hookdial("set", "gain", "gain", "1.5")
+    expect_pixel(192, "set gain gain 1.5")
+    check(
+        wait_for(function()
+            local p = published()
+            return p and p.value == 1.5 and p.changed
+        end, 2),
+        "the published value follows a set"
+    )
+    hookdial("step", "1", "gain", "-1", "coarse")
+    expect_pixel(166, "step 1 gain -1 coarse goes to 1.3")
+    hookdial("reset", "gain")
+    expect_pixel(GREY, "reset gain goes back to the default")
+    hookdial("set", "gain", "nope", "1")
+    check(wait_for(function()
+        return logged("set: gain has no value named nope")
+    end, 2) ~= nil, "an invalid command logs a warning")
+    hookdial("watch", "on")
+    check(
+        wait_for(function()
+            return mp.get_property_native("user-data/hookdial/watching") == true
+        end, 2),
+        "watching is true while hot reload is on"
+    )
+    hookdial("watch", "off")
+    hookdial("publish", "off")
+    check(
+        wait_for(function()
+            return mp.get_property_native("user-data/hookdial/shaders") == nil
+                and mp.get_property_native("user-data/hookdial/watching") == false
+        end, 2),
+        "publish off removes shaders; watching is false again"
+    )
+
     hookdial("close")
     mp.set_property_native("glsl-shaders", {})
     print(string.format("RESULT %d passed, %d failed", passes, fails))

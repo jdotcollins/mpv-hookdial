@@ -6,8 +6,9 @@ design is in [spec.md](spec.md).
 
 ## Install
 
-hookdial is a folder script. Copy (or link) the `hookdial` folder into mpv's `scripts`
-folder:
+hookdial is a folder script. Download `hookdial-<version>.zip` from the
+[releases page](https://github.com/jdotcollins/mpv-hookdial/releases) and unzip it into
+mpv's `scripts` folder (or copy the `hookdial` folder from a clone there):
 
 | System | Folder |
 |---|---|
@@ -148,6 +149,16 @@ F6     script-binding hookdial/watch
 Script messages: `script-message-to hookdial toggle|open|close|reload`, and
 `script-message-to hookdial watch on|off|toggle`. The property `user-data/hookdial/open`
 is `yes` while the menu holds the keyboard.
+
+Values can also be bound to keys directly, without the menu, for example:
+
+```
+Ctrl+Up    script-message-to hookdial step crt-hyllian HFILTER_SHARPNESS 1
+Ctrl+w     script-message-to hookdial preset-load crt-hyllian warm
+```
+
+[api.md](api.md) lists every command (`set`, `step`, `reset`, `preset-save`,
+`preset-load`, `preset-delete`, `publish`) and the properties other scripts can read.
 
 ## Limitations
 

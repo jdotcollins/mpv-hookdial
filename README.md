@@ -3,10 +3,15 @@
 An mpv script that turns the tunable values in your shaders into on-screen sliders, and
 reloads a shader the moment you save it.
 
-**Status: in testing.** v0.1 is planned for the end of December 2026. It works, but expect
-rough edges; [issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
+**Status: v0.1.** Tested on Windows with mpv 0.42; Linux and macOS should work but are
+untested. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
+
+**Install:** download `hookdial-<version>.zip` from
+[Releases](https://github.com/jdotcollins/mpv-hookdial/releases) and unzip it into mpv's
+`scripts` folder, so you get `scripts/hookdial/main.lua`. Press **Alt+h** in mpv.
 
 **[Manual](docs/manual.md)**: install, the menu and its keys, hot reload, presets, options.
+**[API](docs/api.md)**: control hookdial from other scripts, input.conf or JSON IPC.
 
 ## What v0.1 does
 
@@ -17,6 +22,8 @@ rough edges; [issues](https://github.com/jdotcollins/mpv-hookdial/issues) are we
   copy.
 - Hot reload: edit a shader in your editor, save, see the result.
 - Per-shader presets, and compile errors shown on screen with the line in your file.
+- An API for other scripts: read every shader's values, and set, step, reset or load
+  presets through script messages ([docs/api.md](docs/api.md)).
 
 Known limitations are listed in the [manual](docs/manual.md#limitations). The one most
 likely to surprise you: an input.conf binding that toggles a shader by its path
