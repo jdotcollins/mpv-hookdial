@@ -15,16 +15,24 @@
 --             scaling, for one);
 --   own_us    the average time of the passes the baseline does not have: the shader's own passes;
 --   peak_us   the highest single-frame time among those passes.
--- status: "ok"; "notrun" (no pass of its own: its hooks or WHEN conditions did not apply here, e.g.
--- a prescaler while the video is being shrunk); "failed" (mpv logged an error for it).
--- Writes cost-<label>.tsv to cost-out and quits; exit 0, or 2 when the folder has no shaders.
+-- Every number is the mean of each pass's last `window` frame samples, not vo-passes' own `avg`:
+-- that averages up to 256 frames, which for mpv's built-in passes reach back into the previous
+-- shader. `settle` must leave at least `window` new frames (3 s at 30 fps: 90 > 45).
+-- status: "ok"; "notrun" (no pass of its own and no measurable cost: its hooks or WHEN conditions
+-- did not apply here, e.g. a prescaler while the video is being shrunk); "ambiguous" (no pass of
+-- its own but a cost above `noise` us: it replaced or changed a built-in pass of the same name, so
+-- own_us cannot be told apart and total_us is the figure to use); "failed" (mpv logged an error
+-- or a fatal message for it).
+-- Writes cost-<label>.tsv to cost-out (which must exist) and quits; exit 0, or 2 when the folder has
+-- no shaders or the file cannot be written.
+-- Known limit: an error mpv logs while unloading one shader lands on the next shader's row.
 -- Timings are for this GPU at its current clocks: compare shaders with each other, not across PCs.
 
 local mp = require("mp")
 local utils = require("mp.utils")
 local options = require("mp.options")
 
-local opts = { dir = "", out = ".", label = "run", settle = 3.0, rebase = 40 }
+local opts = { dir = "", out = ".", label = "run", settle = 3.0, rebase = 40, window = 45, noise = 30 }
 options.read_options(opts, "cost")
 
 local files = {}
@@ -44,17 +52,26 @@ end
 local errors_seen = {}
 mp.enable_messages("error")
 mp.register_event("log-message", function(m)
-    if m.prefix:sub(1, 3) == "vo/" and m.level == "error" then
+    if m.prefix:sub(1, 3) == "vo/" and (m.level == "error" or m.level == "fatal") then
         errors_seen[#errors_seen + 1] = (m.text:gsub("%s+$", ""))
     end
 end)
 
--- The fresh passes now: list of { desc, avg, peak } in microseconds.
+-- The fresh passes now: list of { desc, avg, peak } in microseconds, over each pass's last
+-- `window` samples (the newest are last in vo-passes' samples list).
 local function passes()
     local p = mp.get_property_native("vo-passes") or {}
     local out = {}
     for _, e in ipairs(p.fresh or {}) do
-        out[#out + 1] = { desc = e.desc or "", avg = (e.avg or 0) / 1000, peak = (e.peak or 0) / 1000 }
+        local s = e.samples or {}
+        local first = math.max(1, #s - opts.window + 1)
+        local total, peak, n = 0, 0, 0
+        for k = first, #s do
+            total, n = total + s[k], n + 1
+            peak = math.max(peak, s[k])
+        end
+        local avg = n > 0 and total / n or (e.avg or 0)
+        out[#out + 1] = { desc = e.desc or "", avg = avg / 1000, peak = (n > 0 and peak or (e.peak or 0)) / 1000 }
     end
     return out
 end
@@ -94,13 +111,19 @@ local function measure(file)
             peak = math.max(peak, e.peak)
         end
     end
-    local status = #errors_seen > 0 and "failed" or (n == 0 and "notrun" or "ok")
+    local total = sum(list) - baseline.total
+    local status = "ok"
+    if #errors_seen > 0 then
+        status = "failed"
+    elseif n == 0 then
+        status = total > opts.noise and "ambiguous" or "notrun"
+    end
     local rel = file:sub(#opts.dir + 2)
     rows[#rows + 1] = {
         file = rel,
         status = status,
         passes = n,
-        total = sum(list) - baseline.total,
+        total = total,
         own = own,
         peak = peak,
         error = errors_seen[1] or "",
@@ -110,7 +133,13 @@ end
 
 local function write_out()
     local path = utils.join_path(opts.out, "cost-" .. opts.label .. ".tsv")
-    local f = assert(io.open(path, "wb"))
+    local f, err = io.open(path, "wb")
+    if not f then
+        -- quit rather than raise: an error here would leave mpv playing the endless source
+        print("cannot write " .. path .. ": " .. tostring(err) .. " (does cost-out exist?)")
+        mp.command("quit 2")
+        return false
+    end
     f:write("file\tstatus\tpasses\ttotal_us\town_us\tpeak_us\terror\n")
     for _, r in ipairs(rows) do
         f:write(
@@ -141,6 +170,7 @@ local function write_out()
     for k = 1, math.min(15, #ok) do
         print(string.format("  %9.1f us  %s", ok[k].total, ok[k].file))
     end
+    return true
 end
 
 local i = 0
@@ -151,8 +181,9 @@ local function step()
     i = i + 1
     if i > #files then
         mp.set_property_native("glsl-shaders", {})
-        write_out()
-        mp.command("quit 0")
+        if write_out() then
+            mp.command("quit 0")
+        end
         return
     end
     errors_seen = {}
