@@ -412,6 +412,11 @@ Mapping an event to a shader:
 - The same `(shader, line, message)` within 2 seconds of `clock()` is reported once: with
   `--log-file`, vo=gpu printed each parse error twice (at renderer init and again on
   reconfigure).
+- libplacebo logs a compile error for a given shader text only once; the same text loaded
+  again fails without a message. `main` therefore keeps, per source file, the last 8 texts
+  that failed with their messages (`state.failed_text`), and a swap to one of them restores
+  its failed status instead of clearing it. The memory is dropped when `current-vo` switches
+  renderer, which compiles afresh.
 
 Tests: feeding each `tests/fixtures/logs/<vo>.<fixture>.jsonl`, with that fixture as the only
 loaded shader, then calling `flush()`, must produce exactly one event naming it; for
@@ -430,7 +435,8 @@ effort, untested until someone sends a log. The compute-pass dump header is unve
 local r = reload.new({ mp = mp, utils = utils, dir = path, session = pid, interval = s })
                                     -- dir nil or "" = reload.temp_dir(); interval = poll_interval
 r:read(path) -> text|nil            -- whole file, after expand-path (~~ etc.)
-r:copy(source, text) -> path|nil, err  -- writes <dir>/<basename without ext>.hd<session>x<gen>
+r:copy(source, text) -> path|nil, err  -- <dir>/<basename without ext>.hd<session>x<hash>; an
+                                    -- existing copy of ours with that name is reused, not rewritten
 r:swap(index, path, old) -> bool    -- replaces entry index of glsl-shaders with path; when old is
                                     -- given and entry index is not old, the entry equal to old;
                                     -- false when there is none. A copy that leaves the list is deleted.
@@ -451,12 +457,20 @@ r:unwatch()
 r:cleanup()                         -- delete this session's copies, and others older than 24 h
 ```
 
-- Copies keep the shader's name: `param_float.glsl` becomes `<dir>/param_float.hd4242x7`
-  (`4242` = mpv's pid, `7` = generation). mpv's scoping strips the last extension, so
+- Copies keep the shader's name: `param_float.glsl` becomes
+  `<dir>/param_float.hd4242x6ac127ad0897ad23` (`4242` = mpv's pid, then 16 hex digits hashed
+  from the source path and the copy's text). mpv's scoping strips the last extension, so
   `param_float/gain` still applies (probe T9–T11).
+- The name is content-addressed because mpv on gpu-next keeps memory for every distinct shader
+  text (about 135 KB) and every distinct path (about 45 KB) it has loaded, until it quits;
+  measured on mpv 0.42. A name per change made a long #define drag grow the player without
+  bound. The same values now give the same path and text, which cost nothing the second time,
+  and #define floats are rounded to their fine step, so the set of texts is finite. The hash
+  is two 32-bit rolling hashes in plain arithmetic, exact in doubles on Lua 5.1, 5.2 and LuaJIT.
 - `dir` is the system temp folder (`TEMP`, `TMP` or `TMPDIR`, else `/tmp`), used flat, so no
   directory is created (mpv's Lua API has no mkdir). Option `copy_dir` overrides it with an
-  existing folder. `cleanup` deletes only files matching `%.hd%d+x%d+$`.
+  existing folder. `cleanup` deletes only files matching `%.hd%d+x%x+$` (old `x<gen>` names
+  match too).
 - The copy keeps every other byte of the shader, so line numbers in errors still match the
   user's file.
 - `swap` sets the whole list with `mp.set_property_native("glsl-shaders", list)` and
@@ -623,7 +637,7 @@ and `delete_preset` with the menu.
 
 | File | When |
 |---|---|
-| `<temp>/<name>.hd<pid>x<gen>` | each #define change and each hot reload; deleted on exit |
+| `<temp>/<name>.hd<pid>x<hash>` | each new set of #define values and each hot reload; deleted on exit |
 | `~~/script-opts/hookdial-presets.json` | on preset save or delete |
 
 It never writes the user's shader files or mpv.conf.

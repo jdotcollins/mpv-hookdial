@@ -86,8 +86,11 @@ either way.
   adaptive-sharpen and similar). Only plain numbers can be tuned; a `#define` that is an
   expression or a macro is left alone. A comment like `// strength [0, 2]` after the value
   gives it bounds. To apply a change hookdial writes a modified copy of the shader to your
-  temp folder (`<name>.hd<pid>x<n>`) and puts the copy in `glsl-shaders`. **Your shader file
-  is never written.** Copies are deleted when mpv quits.
+  temp folder (`<name>.hd<pid>x<hash>`) and puts the copy in `glsl-shaders`. **Your shader
+  file is never written.** Copies are deleted when mpv quits. The name comes from the values,
+  so going back to a setting reuses its copy: mpv keeps some memory for every shader text and
+  file it has loaded until it quits, and reusing them keeps a long session of tuning from
+  growing.
 
 hookdial does not write mpv.conf. To keep values you like, save a preset, or copy them from
 `glsl-shader-opts` (`print-text ${glsl-shader-opts}` in the console) into mpv.conf.

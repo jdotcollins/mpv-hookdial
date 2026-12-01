@@ -229,7 +229,7 @@ local function suite()
     expect_pixel(154, "#define amount stepped to 1.2", 4)
     local list = shader_list()
     check(
-        list[1] and list[1]:find("gain_define%.hd%d+x%d+$") ~= nil,
+        list[1] and list[1]:find("gain_define%.hd%d+x%x+$") ~= nil,
         "a copy is in glsl-shaders: " .. tostring(list[1])
     )
     check(read(define) == original, "the user's file is unchanged")
@@ -273,6 +273,26 @@ local function suite()
     )
     write(define, original)
     expect_pixel(154, "fixing the file recovers", 5)
+
+    -- 6b. The same broken text again: libplacebo stays silent about a text it has already
+    -- rejected, so hookdial must remember the failure itself rather than show the shader as fine.
+    -- Publishing rebuilds from the files, so it starts (and settles) before the file changes.
+    hookdial("publish", "on")
+    local function status()
+        local list = mp.get_property_native("user-data/hookdial/shaders") or {}
+        return list[1] and list[1].status
+    end
+    wait_for(function()
+        return mp.get_property_native("user-data/hookdial/shaders")
+    end, 3)
+    write(define, broken)
+    check(wait_for(function()
+        return status() == "failed" or nil
+    end, 5) ~= nil, "the same error again still shows as failed: " .. tostring(status()))
+    write(define, original)
+    expect_pixel(154, "fixing it again recovers", 5)
+    check(status() ~= "failed", "the failure clears once the text compiles: " .. tostring(status()))
+    hookdial("publish", "off")
     hookdial("watch", "off")
 
     -- 7. CONSTANT params recompile (gpu-next only).

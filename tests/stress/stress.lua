@@ -449,7 +449,7 @@ end
 
 -- Checks ------------------------------------------------------------------------------------
 
-local COPY = "%.hd" .. PID .. "x%d+$"
+local COPY = "%.hd" .. PID .. "x%x+$"
 
 local function copies()
     local out = {}
