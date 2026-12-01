@@ -279,8 +279,8 @@ local function suite()
     -- Publishing rebuilds from the files, so it starts (and settles) before the file changes.
     hookdial("publish", "on")
     local function status()
-        local list = mp.get_property_native("user-data/hookdial/shaders") or {}
-        return list[1] and list[1].status
+        local published = mp.get_property_native("user-data/hookdial/shaders") or {}
+        return published[1] and published[1].status
     end
     wait_for(function()
         return mp.get_property_native("user-data/hookdial/shaders")
