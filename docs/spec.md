@@ -435,8 +435,8 @@ effort, untested until someone sends a log. The compute-pass dump header is unve
 local r = reload.new({ mp = mp, utils = utils, dir = path, session = pid, interval = s })
                                     -- dir nil or "" = reload.temp_dir(); interval = poll_interval
 r:read(path) -> text|nil            -- whole file, after expand-path (~~ etc.)
-r:copy(source, text) -> path|nil, err  -- <dir>/<basename without ext>.hd<session>x<hash>; an
-                                    -- existing copy of ours with that name is reused, not rewritten
+r:copy(source, text) -> path|nil, err  -- <dir>/<basename without ext>.hd<session>x<hash>; written
+                                    -- even when it exists, to refresh its time for cleanup
 r:swap(index, path, old) -> bool    -- replaces entry index of glsl-shaders with path; when old is
                                     -- given and entry index is not old, the entry equal to old;
                                     -- false when there is none. A copy that leaves the list is deleted.

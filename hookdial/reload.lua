@@ -129,12 +129,11 @@ M.hash = hash
 -- source and the text, so the same values give the same file again. mpv on gpu-next keeps memory
 -- for every shader text and every shader path it has loaded, for as long as it runs; a name per
 -- change made a slider drag grow the player without end, while a text it has seen at a path it
--- has seen costs nothing.
+-- has seen costs nothing. The file is written even when it exists: that refreshes its time, so
+-- another player's cleanup never takes a copy in use for a stale one, and restores a copy
+-- deleted from outside.
 function M:copy(source, text)
     local path = join(self.dir, stem(source) .. ".hd" .. self.session .. "x" .. hash(source .. "\0" .. text))
-    if self.copies[path] then
-        return path
-    end
     local f, err = io.open(path, "wb")
     if not f then
         return nil, err
