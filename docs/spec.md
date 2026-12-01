@@ -62,7 +62,7 @@ tests/
   runner.lua         unit test runner, runs inside mpv (vo=null)
   unit/test_*.lua    unit tests, one file per module
   fixtures/          shaders, expected.lua, captured logs
-  tools/             fixture_check.lua (real renderer, local only)
+  tools/             fixture_check.lua, census.lua, cost.lua (real renderer, local only)
 docs/spec.md         this file
 ```
 
@@ -652,6 +652,9 @@ It never writes the user's shader files or mpv.conf.
 - `tests/tools/fixture_check.lua` re-checks the `loads` column against a real renderer and
   can re-capture the logs (`fixture_check-write_logs=yes`). Run it on both renderers before
   a release and after updating mpv.
+- `tests/tools/cost.lua` (run by `cost.ps1`) measures each shader in a folder with mpv's
+  `vo-passes` timers: the frame's GPU time with the shader minus without it, and the shader's
+  own passes, in a shrinking and an enlarging scenario. Timings are for the GPU it ran on.
 - The integration suite (`tests/integration/run.ps1` or `run.sh`, task 12) runs the real
   script on `vo=gpu-next` and `vo=gpu` against a flat grey frame (`lavfi color`), drives it
   with script messages and key presses, and reads the centre pixel of a
