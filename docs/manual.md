@@ -25,8 +25,9 @@ mklink /J "%APPDATA%\mpv\scripts\hookdial" "C:\path\to\mpv-hookdial\hookdial"   
 ln -s /path/to/mpv-hookdial/hookdial ~/.config/mpv/scripts/hookdial             (Linux, macOS)
 ```
 
-hookdial only works on shaders you have loaded, through `glsl-shaders` in mpv.conf or a
-keybinding, for example:
+hookdial works on the shaders mpv is using: those in `glsl-shaders` (from mpv.conf or a
+keybinding), and those you pick from your shaders folder in its menu (see "Switching
+shaders" below). For example, in mpv.conf:
 
 ```
 glsl-shaders="~~/shaders/crt-lottes.glsl;~~/shaders/adaptive-sharpen.glsl"
@@ -49,6 +50,9 @@ takes over these keys:
 | R | Reset every value of the selected row's shader |
 | s, l, d | Save, load or delete a preset for the selected row's shader |
 | w | Hot reload on or off |
+| c | Change the selected row's shader to another from your shaders folder |
+| a | Add a shader from your shaders folder after the others |
+| x | Remove the selected row's shader |
 | Esc | Close |
 
 Each shader in `glsl-shaders` gets a row with its name, followed by its values:
@@ -71,6 +75,27 @@ by a tenth of its default's magnitude; integers by 1 (Shift: a tenth of the rang
 **Enter** opens mpv's console with the current value. Type a number, or for a choice its
 name or its number (0 for the first). Enter applies it, Esc cancels; the menu comes back
 either way.
+
+## Switching shaders
+
+**c** in the menu lists the shader files in your shaders folder (`~~/shaders`, that is
+`%APPDATA%\mpv\shaders` on Windows, or the `shader_dir` option) and one level of subfolders,
+so packs like Anime4K that keep their files in a folder show up too. Type to filter, pick one
+with Enter, and it replaces the selected row's shader in its place in the chain; Esc
+cancels. Shaders already loaded are marked "(loaded)". **a** adds the one you pick after the
+others, and **x** removes the selected row's shader. The menu comes back on the new shader.
+
+To switch without the menu, bind the picker to a key in input.conf:
+
+```
+Alt+p  script-binding hookdial/pick
+```
+
+It lists the same files plus "(no shader)" at the top. The one you pick replaces every
+shader loaded, and "(no shader)" turns them all off.
+
+Values you changed on a shader are not carried over to the one that replaces it; a preset
+(below) brings them back when you switch to it again.
 
 ## What gets changed
 
@@ -127,6 +152,7 @@ poll_interval=0.5
 recompile_delay=0.15
 defines=auto
 copy_dir=
+shader_dir=~~/shaders
 font_size=22
 max_rows=18
 ```
@@ -138,6 +164,7 @@ max_rows=18
 | `recompile_delay` | `0.15` | pause after the last key press before a recompiling value is applied |
 | `defines` | `auto` | `#define` sliders: `auto` (only for shaders without `//!PARAM`), `always`, `never` |
 | `copy_dir` | (empty) | an existing folder for shader copies; empty = the system temp folder |
+| `shader_dir` | `~~/shaders` | the folder the shader picker lists (with its direct subfolders) |
 | `font_size` | `22` | menu text size at 720p; it scales with the window |
 | `max_rows` | `18` | rows shown before the list scrolls |
 
@@ -147,7 +174,10 @@ max_rows=18
 Alt+h  script-binding hookdial/toggle
 F5     script-binding hookdial/reload
 F6     script-binding hookdial/watch
+Alt+p  script-binding hookdial/pick
 ```
+
+Only Alt+h is bound by default; the others are examples.
 
 Script messages: `script-message-to hookdial toggle|open|close|reload`, and
 `script-message-to hookdial watch on|off|toggle`. The property `user-data/hookdial/open`

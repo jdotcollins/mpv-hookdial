@@ -445,6 +445,9 @@ r:prune() -> n                      -- delete copies not in glsl-shaders now (a 
                                     -- glsl-shaders change
 r:ensure_dir(dir) -> true | false, err  -- create dir and missing parents (subprocess mkdir:
                                     -- mpv's Lua has no mkdir); main uses it for ~~/script-opts
+r:list_shaders(dir) -> { rel }      -- .glsl and .hook files in dir and its direct subfolders,
+                                    -- relative ("sub/x.glsl"), hidden ones skipped, sorted
+                                    -- without case; {} when dir can't be read (the picker)
 reload.is_absolute(path) -> bool    -- false for the relative path expand-path gives ~~ under --no-config
 r:caused(list) -> bool              -- list is one of the last 8 lists swap set
 r:source_of(path) -> path           -- the real file behind a hookdial copy; identity otherwise
@@ -510,6 +513,9 @@ Actions sent to `on_action`:
 { type = "preset_load" }          -- l
 { type = "preset_delete" }        -- d
 { type = "toggle_watch" }         -- w
+{ type = "change_shader" }        -- c: pick a shader to replace the selected row's shader
+{ type = "add_shader" }           -- a: pick a shader to add after the others
+{ type = "remove_shader" }        -- x: remove the selected row's shader from glsl-shaders
 { type = "close" }                -- Esc
 ```
 
@@ -523,7 +529,8 @@ removes all of them on close. Only the arrow keys, PgUp and PgDn repeat when hel
   `preset_save`, `preset_load` and `preset_delete`, `main` calls `ui:close()`, asks with `mp.input.get`
   (a value or a preset name) or `mp.input.select` (pick a preset to load or delete), applies the result, and
   calls `ui:open(view)` again when the console closes, whether it was submitted or
-  cancelled.
+  cancelled. `change_shader` and `add_shader` work the same way with `mp.input.select` over
+  `r:list_shaders(shader_dir)`.
 
 ui_osd specifics:
 
@@ -564,6 +571,7 @@ Bindings (remappable in input.conf):
 | `hookdial/toggle` | `Alt+h` | open or close the menu |
 | `hookdial/watch` | none | switch hot reload on or off |
 | `hookdial/reload` | none | reload all shaders now |
+| `hookdial/pick` | none | pick one shader from `shader_dir` to replace every loaded one, or "(no shader)"; the menu stays closed |
 
 `Alt+h` is unbound in mpv's default input.conf and built-in scripts (checked at 50cc5c9d).
 
@@ -580,6 +588,7 @@ Options (`script-opts/hookdial.conf`):
 | `recompile_delay` | `0.15` | debounce for changes that recompile |
 | `defines` | `auto` | `auto`, `always` or `never` show #define sliders |
 | `copy_dir` | (empty) | existing folder for shader copies; empty = system temp |
+| `shader_dir` | `~~/shaders` | folder the picker lists (and its direct subfolders) |
 | `font_size` | `22` | overlay font size at 720p |
 | `max_rows` | `18` | rows visible before scrolling |
 
@@ -593,6 +602,14 @@ Behaviour:
 - Debounced changes are coalesced per shader: the last value wins.
 - Presets file writes: write `<file>.tmp`, remove the old file, rename (Windows can't rename
   over an existing file).
+- The picker puts `<shader_dir>/<rel>` into `glsl-shaders` as written (so `~~` stays), and
+  marks files already loaded (compared after expand-path, without case on Windows).
+  `change_shader` replaces the entry in place, so a chain keeps its order; with no shader
+  loaded it adds. It finds the entry again by path when the console closes, since the list
+  may have changed meanwhile. After setting the list, main rebuilds at once (so the menu
+  reopens on the new shaders) and selects the new shader's row; the `glsl-shaders` observer
+  skips its rebuild when the model already matches the list. Values changed on a replaced
+  shader are not carried to the new one (values are kept by source file).
 - On `shutdown`: `r:cleanup()`. hookdial does not put original paths back into
   `glsl-shaders`, because mpv would serve their cached old text.
 - Values survive a rebuild (menu reopened, list or renderer changed): before rebuilding,
