@@ -47,16 +47,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Install mpv, Mesa software drivers, Xvfb
-        run: pacman -Syu --noconfirm --needed mpv vulkan-swrast mesa xorg-server-xvfb
+        run: pacman -Syu --noconfirm --needed mpv vulkan-swrast mesa xorg-server-xvfb xorg-xwd
       - uses: actions/checkout@v4
       - run: mpv --version | head -n 1
       - name: Integration suite, vo=gpu-next and vo=gpu
         run: |
           printf '#!/bin/sh\nexec mpv --gpu-sw=yes "$@"\n' > /usr/local/bin/mpv-sw
           chmod +x /usr/local/bin/mpv-sw
-          # Mesa's OpenGL records no pass timings for a redraw while paused (vo-passes: redraw
-          # count 0), so the two paused-redraw checks are skipped on vo=gpu here.
-          export HOOKDIAL_TEST_NO_REDRAW_TIMING=1
+          # The paused-redraw checks read the window back from Xvfb with xwd: on OpenGL, vo-passes
+          # reports a pass's timing only 8 uses later, so one redraw while paused leaves no trace.
+          export HOOKDIAL_TEST_SCREEN=xwd
           MPV=mpv-sw TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu-next gpu
 
   lint:

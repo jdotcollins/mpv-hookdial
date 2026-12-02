@@ -171,17 +171,45 @@ local function use(name)
     return path
 end
 
+-- What is on screen, for the paused-redraw checks. screenshot-raw renders a frame of its own,
+-- so it cannot show whether mpv redrew; vo-passes can, except on OpenGL, where a pass's GPU
+-- timing is read back only 8 uses later (ra_gl.c, GL_QUERY_OBJECT_NUM), so one redraw while
+-- paused leaves no trace. With HOOKDIAL_TEST_SCREEN=xwd (CI, under Xvfb) the suite reads its
+-- own window back from the X server instead.
+local SCREEN = os.getenv("HOOKDIAL_TEST_SCREEN")
+local TITLE = "hookdial integration suite"
+
+-- XWD header fields are 32-bit big-endian (xwd writes them in network order).
+local function be32(s, i)
+    local a, b, c, d = s:byte(i + 1, i + 4)
+    return ((a * 256 + b) * 256 + c) * 256 + d
+end
+
+-- The centre pixel of the suite's window as the X server has it (grey: one channel), or nil.
+local function screen_pixel()
+    local r = mp.command_native({
+        name = "subprocess",
+        args = { "xwd", "-silent", "-name", TITLE },
+        capture_stdout = true,
+        playback_only = false,
+    })
+    local s = r and r.stdout
+    if type(s) ~= "string" or #s < 100 then
+        return nil
+    end
+    local header, w, h = be32(s, 0), be32(s, 16), be32(s, 20)
+    local bpp, bpl, ncolors = be32(s, 44), be32(s, 48), be32(s, 76)
+    if bpp ~= 32 then
+        return nil
+    end
+    local off = header + ncolors * 12 + math.floor(h / 2) * bpl + math.floor(w / 2) * 4
+    return s:byte(off + 2)
+end
+
 -- Pauses and returns true once the renderer is idle (vo-passes stays the same for 0.5 s);
--- the signature is kept in idle_sig. Skips (returns false) when it keeps drawing, or on vo=gpu
--- when HOOKDIAL_TEST_NO_REDRAW_TIMING=1 (Mesa's software OpenGL, see the CI job).
+-- the signature is kept in idle_sig. Skips (returns false) when it keeps drawing.
 local idle_sig
 local function paused_idle()
-    -- Mesa's software OpenGL (CI) records no pass timings for a redraw while paused, so a
-    -- redraw cannot be seen through vo-passes there; the CI job sets this.
-    if os.getenv("HOOKDIAL_TEST_NO_REDRAW_TIMING") == "1" and mp.get_property("current-vo") == "gpu" then
-        skip("paused redraw: vo-passes records no redraw timings on this renderer (Mesa OpenGL)")
-        return false
-    end
     mp.set_property_bool("pause", true)
     sleep(1.0)
     local before = rendered()
@@ -194,9 +222,34 @@ local function paused_idle()
     return true
 end
 
+-- With xwd: the screen shows `old` before the change, so the reading is known to be real.
+local function screen_shows(old, what)
+    if SCREEN == "xwd" then
+        local got = screen_pixel()
+        check(near(got, old), string.format("%s: screen pixel %s, want %d", what, tostring(got), old))
+    end
+end
+
+-- After a change while paused: true once it has been drawn, and a description. With xwd the
+-- screen shows `want`; otherwise vo-passes differs from idle_sig.
+local function redrawn(want, timeout)
+    if SCREEN == "xwd" then
+        local got
+        local ok = wait_for(function()
+            got = screen_pixel()
+            return near(got, want)
+        end, timeout)
+        return ok, string.format("screen pixel %s, want %d", tostring(got), want)
+    end
+    return wait_for(function()
+        return rendered() ~= idle_sig
+    end, timeout), passes_summary()
+end
+
 local function suite()
     local vo = mp.get_property("current-vo")
     print("renderer " .. tostring(vo) .. ", mpv " .. mp.get_property("mpv-version", "?"))
+    mp.set_property("title", TITLE) -- screen_pixel finds the window by it
     write(tmp .. "/integration.pid", tostring(utils.getpid()))
 
     -- 1. //!PARAM values apply live through glsl-shader-opts.
@@ -226,13 +279,10 @@ local function suite()
     -- A screenshot renders its own frame, so the check reads vo-passes, not pixels.
     hookdial("close")
     if paused_idle() then
+        screen_shows(64, "the paused frame is on screen before the change")
         mp.set_property("glsl-shader-opts", "gain/gain=0.7")
-        check(
-            wait_for(function()
-                return rendered() ~= idle_sig
-            end, 2),
-            "a glsl-shader-opts change while paused renders a frame (" .. passes_summary() .. ")"
-        )
+        local ok, how = redrawn(90, 2)
+        check(ok, "a glsl-shader-opts change while paused renders a frame (" .. how .. ")")
         expect_pixel(90, "the paused frame shows the new value")
     end
     mp.set_property_bool("pause", false)
@@ -260,14 +310,13 @@ local function suite()
     hookdial("watch", "on")
     sleep(0.3)
     local idle = paused_idle()
+    if idle then
+        screen_shows(154, "the paused frame is on screen before the reload")
+    end
     write(define, (original:gsub("c%.rgb %* amount", "c.rgb * amount * 0.5")))
     if idle then
-        check(
-            wait_for(function()
-                return rendered() ~= idle_sig
-            end, 5),
-            "a hot reload while paused renders a frame (" .. passes_summary() .. ")"
-        )
+        local ok, how = redrawn(77, 5)
+        check(ok, "a hot reload while paused renders a frame (" .. how .. ")")
     end
     expect_pixel(77, "an edit is reloaded with amount still 1.2", 5)
     mp.set_property_bool("pause", false)
