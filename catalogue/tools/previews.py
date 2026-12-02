@@ -206,14 +206,20 @@ def wall(doc, corpus, footage, out, only=None):
     return done, failed
 
 
+KINDS = {"wall": SUFFIX, "tuning": ".tuning.mp4"}   # tools/tuning.py writes the tuning clips
+
+
 def manifest(previews, base_url):
-    """{name: {"wall": {url, sha256, size}}} for every rendered clip."""
+    """{name: {"wall"|"tuning": {url, sha256, size}}} for every clip in the folder or folders `previews`."""
     out = {}
-    for path in sorted(glob.glob(os.path.join(previews, "*" + SUFFIX))):
-        name = os.path.basename(path)[: -len(SUFFIX)]
-        data = open(path, "rb").read()
-        out[name] = {"wall": {"url": f"{base_url.rstrip('/')}/{os.path.basename(path)}",
-                              "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}}
+    for folder in [previews] if isinstance(previews, str) else previews:
+        for kind, suffix in KINDS.items():
+            for path in sorted(glob.glob(os.path.join(folder, "*" + suffix))):
+                file = os.path.basename(path)
+                data = open(path, "rb").read()
+                out.setdefault(file[: -len(suffix)], {})[kind] = {
+                    "url": f"{base_url.rstrip('/')}/{file}", "sha256": hashlib.sha256(data).hexdigest(),
+                    "size": len(data)}
     return out
 
 
@@ -342,7 +348,8 @@ def main(argv=None):
         p.add_argument(a, required=True)
     p.add_argument("--only")
     p = sub.add_parser("manifest")
-    for a in ("--previews", "--base-url", "--out"):
+    p.add_argument("--previews", required=True, action="append", help="a folder of clips; repeat for several")
+    for a in ("--base-url", "--out"):
         p.add_argument(a, required=True)
     p = sub.add_parser("thumbs")
     for a in ("--catalogue", "--corpus", "--footage", "--out"):

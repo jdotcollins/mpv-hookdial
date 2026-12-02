@@ -65,6 +65,12 @@ def test_manifest():
         assert m["sCurve.hk"]["wall"] == {
             "url": "https://github.com/o/r/releases/download/catalogue-2026.12.03/sCurve.hk.wall.mp4",
             "sha256": hashlib.sha256(b"curve clip").hexdigest(), "size": len(b"curve clip")}
+        with tempfile.TemporaryDirectory() as d2:
+            with open(os.path.join(d2, "CAS.tuning.mp4"), "wb") as f:
+                f.write(b"tuning clip")
+            m = P.manifest([d, d2], "https://x/")
+            assert set(m["CAS"]) == {"wall", "tuning"} and set(m["sCurve.hk"]) == {"wall"}
+            assert m["CAS"]["tuning"]["url"] == "https://x/CAS.tuning.mp4"
 
 
 def test_footage_json_is_complete():
