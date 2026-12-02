@@ -17,7 +17,14 @@
 --   peak_us   the highest single-frame time among those passes.
 -- Every number is the mean of each pass's last `window` frame samples, not vo-passes' own `avg`:
 -- that averages up to 256 frames, which for mpv's built-in passes reach back into the previous
--- shader. `settle` must leave at least `window` new frames (3 s at 30 fps: 90 > 45).
+-- shader. `settle` must leave at least `window` new frames (3 s at 30 fps: 90 > 45). mpv compiles a
+-- shader while rendering its first frame, which takes over 10 s for large ones (ArtCNN) and blocks
+-- rendering, so `settle` is counted from the second frame rendered after the shader was set, not
+-- from setting it, and only while frames keep coming: libplacebo can compile a further pass seconds
+-- later, and a pause of more than 0.25 s restarts `settle`. A shader that renders no frame (or no
+-- settled stretch) within `max_wait` seconds is "failed". A frame is detected by vo-passes changing
+-- (each pass's last time and sample count), which would miss one only if every pass repeated its
+-- last time exactly once the counts stopped growing at 256.
 -- status: "ok"; "notrun" (no pass of its own and no measurable cost: its hooks or WHEN conditions
 -- did not apply here, e.g. a prescaler while the video is being shrunk); "ambiguous" (no pass of
 -- its own but a cost above `noise` us: it replaced or changed a built-in pass of the same name, so
@@ -32,7 +39,7 @@ local mp = require("mp")
 local utils = require("mp.utils")
 local options = require("mp.options")
 
-local opts = { dir = "", out = ".", label = "run", settle = 3.0, rebase = 40, window = 45, noise = 30 }
+local opts = { dir = "", out = ".", label = "run", settle = 3.0, rebase = 40, window = 45, noise = 30, max_wait = 120 }
 options.read_options(opts, "cost")
 
 local files = {}
@@ -96,7 +103,83 @@ local function take_baseline()
 end
 
 local rows = {}
+-- Changes whenever mpv renders a frame: every fresh pass's last GPU time and sample count.
+local function frame_signature()
+    local parts = {}
+    for _, e in ipairs((mp.get_property_native("vo-passes") or {}).fresh or {}) do
+        parts[#parts + 1] = (e.desc or "") .. "=" .. tostring(e.last) .. "/" .. tostring(e.count)
+    end
+    return table.concat(parts, ";")
+end
+
+-- Calls done(true) once `frames` frames have been rendered since the call, or done(false) after
+-- max_wait seconds. Two frames, not one: the first change can be a frame that was already being
+-- rendered with the old shaders when they were changed.
+local function after_frames(frames, done)
+    local last, seen, waited = frame_signature(), 0, 0
+    local function look()
+        local now = frame_signature()
+        if now ~= last then
+            last, seen = now, seen + 1
+        end
+        if seen >= frames then
+            done(true)
+        elseif waited >= opts.max_wait then
+            done(false)
+        else
+            waited = waited + 0.05
+            mp.add_timeout(0.05, look)
+        end
+    end
+    mp.add_timeout(0.05, look)
+end
+
+-- Calls done(true) once frames have kept coming for `settle` seconds with no gap over 0.25 s (a
+-- gap restarts the count), or done(false) after max_wait seconds.
+local function after_steady_rendering(done)
+    local t0 = mp.get_time()
+    local last, last_change, start = frame_signature(), t0, t0
+    local function look()
+        local now, sig = mp.get_time(), frame_signature()
+        if sig ~= last then
+            last, last_change = sig, now
+            start = start or now
+        elseif now - last_change > 0.25 then
+            start = nil
+        end
+        if start and now - start >= opts.settle then
+            done(true)
+        elseif now - t0 >= opts.max_wait then
+            done(false)
+        else
+            mp.add_timeout(0.05, look)
+        end
+    end
+    mp.add_timeout(0.05, look)
+end
+
+-- Sets glsl-shaders, then calls done once the new pipeline has rendered steadily for `settle`
+-- seconds; `stalled` says whether it never got there.
+local stalled = false
+local function load_and_settle(list, done)
+    mp.set_property_native("glsl-shaders", list)
+    after_frames(2, function(rendered)
+        if not rendered then
+            stalled = true
+            done()
+            return
+        end
+        after_steady_rendering(function(steady)
+            stalled = not steady
+            done()
+        end)
+    end)
+end
+
 local function measure(file)
+    if stalled then
+        errors_seen[#errors_seen + 1] = string.format("no steady rendering within %g s", opts.max_wait)
+    end
     local list = passes()
     local left = {}
     for k, v in pairs(baseline.descs) do
@@ -189,17 +272,18 @@ local function step()
     errors_seen = {}
     if i > 1 and (i - 1) % opts.rebase == 0 then
         -- GPU clocks drift over a long run: measure the empty pipeline again now and then.
-        mp.set_property_native("glsl-shaders", {})
-        mp.add_timeout(opts.settle, function()
-            take_baseline()
+        load_and_settle({}, function()
+            if stalled then
+                print("empty pipeline did not render steadily; keeping the previous baseline")
+            else
+                take_baseline()
+            end
             errors_seen = {}
-            mp.set_property_native("glsl-shaders", { files[i] })
-            mp.add_timeout(opts.settle, step)
+            load_and_settle({ files[i] }, step)
         end)
         return
     end
-    mp.set_property_native("glsl-shaders", { files[i] })
-    mp.add_timeout(opts.settle, step)
+    load_and_settle({ files[i] }, step)
 end
 
 mp.register_event("file-loaded", function()
