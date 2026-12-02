@@ -6,6 +6,10 @@
 --       --msg-level=all=warn,census=info --script=tests/tools/census.lua \
 --       --script-opts=census-dir=C:/path/to/shader/packs "av://lavfi:color=c=0x808080:s=160x120:d=3600"
 --
+-- Prescalers and upscalers only run when the video is enlarged, so at 1x they show as
+-- "notrun". To check them, enlarge the video 4x and scale chroma too:
+--   --hidpi-window-scale=no --geometry=640x480 ... "av://lavfi:color=c=0x808080:s=160x120:d=3600,format=yuv420p"
+--
 -- For every *.glsl / *.hook file under census-dir (recursively):
 --   * params.parse, model:load and model:rows must not raise;
 --   * hookdial predicts "loads" when the parse has no errors (on vo=gpu also: no CONSTANT,
