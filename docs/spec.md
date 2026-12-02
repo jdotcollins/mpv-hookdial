@@ -422,9 +422,15 @@ Tests: feeding each `tests/fixtures/logs/<vo>.<fixture>.jsonl`, with that fixtur
 loaded shader, then calling `flush()`, must produce exactly one event naming it; for
 `broken_glsl` the line is 12 on both renderers (`expected.lua`, `compile_error_line`).
 
-Only the shaderc format (`input:N:`) is verified (Windows, d3d11, both renderers). OpenGL
-drivers print their own formats (`0:N(c): error`, `0(N) : error`); recognise those best
-effort, untested until someone sends a log. The compute-pass dump header is unverified.
+Verified: the shaderc format (`input:N:`, Windows, d3d11, both renderers, error before its
+dump) and Mesa's OpenGL (`0:N(c): error`, Linux CI on llvmpipe, vo=gpu). Mesa prints the
+failed shader's source first (`fragment shader source:` and its numbered lines), then
+`fragment shader compile log (status=0):` and the errors: a dump that arrives with no error
+pending is kept (`recent`) and given to the next compile error, the compile-log header is
+part of the structure, and further errors of that compile are dropped; any other line in
+between forgets the dump. Other OpenGL drivers' formats (`0(N) : error`, NVIDIA) are
+recognised best effort, untested until someone sends a log. The compute-pass dump header is
+unverified.
 
 `main` subscribes with `mp.enable_messages("error")` and the `log-message` event, feeds only
 `vo/...` prefixes, and calls `flush()` 100 ms after the last one.
@@ -682,8 +688,9 @@ It never writes the user's shader files or mpv.conf.
   `screenshot-raw video` (which includes glsl-shaders). It checks live `//!PARAM` values,
   the user's own `glsl-shader-opts` as default and reset, a paused redraw, `#define`
   copies, hot reload, a compile error's line, CONSTANT recompiles (gpu-next) and that no
-  copies are left after exit. It needs a GPU and a desktop session, so it runs locally
-  before each release and after updating mpv, not in CI.
+  copies are left after exit. It needs a renderer and a desktop session: locally on a GPU
+  before each release and after updating mpv, and in CI on Linux with Mesa's software
+  renderers under Xvfb (`integration-linux`; mpv needs `--gpu-sw=yes` for them).
 
 ## 8. Rules for contributors and agents
 
@@ -702,4 +709,4 @@ It never writes the user's shader files or mpv.conf.
   change with the menu closed after a flat idle baseline). `main` forces no redraw.
 - Shaders that load on one renderer but not the other: v0.1 shows the error, plus "needs
   vo=gpu-next" from the model. A hint to switch renderer is a v0.2 idea.
-- OpenGL driver error formats (section 5.5) need real logs from Linux or macOS users.
+- OpenGL driver error formats other than Mesa's (section 5.5) need real logs from users.
