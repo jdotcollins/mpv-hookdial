@@ -173,16 +173,19 @@ end
 
 -- Pauses and returns true once the renderer is idle (vo-passes stays the same for 0.5 s);
 -- the signature is kept in idle_sig. Skips (returns false) when it keeps drawing, or when
--- vo-passes does not change even while playing.
+-- the renderer keeps no pass timing history.
 local idle_sig
 local function paused_idle()
-    -- A renderer that reports no new pass timings while playing (Mesa's software OpenGL: each
-    -- pass keeps count 1) cannot show a redraw this way either.
+    -- A renderer that keeps no timing history (Mesa's software OpenGL: every pass stays at one
+    -- sample while playing, and a redraw records none) cannot show a redraw this way.
     mp.set_property_bool("pause", false)
-    local playing = rendered()
     sleep(0.5)
-    if rendered() == playing then
-        skip("paused redraw: vo-passes does not change while playing (no GPU timings on this renderer)")
+    local most = 0
+    for _, e in ipairs((mp.get_property_native("vo-passes") or {}).fresh or {}) do
+        most = math.max(most, tonumber(e.count) or 0)
+    end
+    if most <= 1 then
+        skip("paused redraw: this renderer keeps no pass timing history (vo-passes counts stay at 1)")
         return false
     end
     mp.set_property_bool("pause", true)
