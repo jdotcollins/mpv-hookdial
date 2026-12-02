@@ -637,7 +637,8 @@ api.parse(op, args)            -> cmd | nil, message
 api.find_shader(m, ref)        -> index | nil, message   (name or 1-based index)
 api.value_id(m, i, name)       -> row id | nil, message  (param first; "p/" or "d/" picks)
 api.snapshot(m, files)         -> array for user-data/hookdial/shaders
-model:describe(i)              -> every value of shader i, params and #defines, ENUMs by name
+model:describe(i)              -> every value of shader i, params and #defines, ENUMs by name;
+                                  a #define's type is "int" when is_int, else "float"
 ```
 
 `main` registers one script message per command in `api.parse`, runs it against the model

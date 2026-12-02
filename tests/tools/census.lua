@@ -10,8 +10,15 @@
 --   * params.parse, model:load and model:rows must not raise;
 --   * hookdial predicts "loads" when the parse has no errors (on vo=gpu also: no CONSTANT,
 --     DYNAMIC or uint, and trailing_text is fine); mpv's own verdict is "no error-level vo
---     message within settle seconds". Hooks that only run when the video is scaled may not
---     compile at all here, so this mostly checks parsing;
+--     message within settle seconds". A shader none of whose passes ran (its hooks or WHEN
+--     conditions don't apply to this small, unscaled video) was only parsed, not compiled or
+--     run, so mpv's column says "notrun" instead of "true": it loaded, but nothing more is
+--     known. A pass "ran" when vo-passes lists a pass the no-shader baseline does not have;
+--     a shader whose only pass has the same name as a built-in one also shows as "notrun".
+--     mpv compiles a shader while rendering the next frame, which can take many seconds for
+--     large ones, so the passes are read only once a frame has been rendered after `settle`
+--     (vo-passes changed between two looks); a shader that blocks rendering for `max_wait`
+--     seconds gets "noframe";
 --   * every compile error mpv logs must map back to the shader (errors.lua).
 -- Prints one line per mismatch and a summary, and writes census-<vo>.tsv to census-out
 -- (default: the current folder). Exits 0 when nothing disagreed, 1 otherwise.
@@ -20,7 +27,7 @@ local mp = require("mp")
 local utils = require("mp.utils")
 local options = require("mp.options")
 
-local opts = { dir = "", out = ".", settle = 0.8 }
+local opts = { dir = "", out = ".", settle = 0.8, max_wait = 90 }
 options.read_options(opts, "census")
 
 local source = debug.getinfo(1, "S").source:gsub("^@", "")
@@ -67,7 +74,54 @@ local totals = {
     crash = 0,
     unmapped = 0,
     runtime = 0,
+    notrun = 0,
 }
+
+-- The descriptions of the fresh passes mpv rendered for the last frame, with their counts.
+local function pass_counts()
+    local counts = {}
+    for _, e in ipairs((mp.get_property_native("vo-passes") or {}).fresh or {}) do
+        counts[e.desc or ""] = (counts[e.desc or ""] or 0) + 1
+    end
+    return counts
+end
+
+-- Changes whenever mpv renders a frame: every fresh pass's last GPU time.
+local function frame_signature()
+    local parts = {}
+    for _, e in ipairs((mp.get_property_native("vo-passes") or {}).fresh or {}) do
+        parts[#parts + 1] = (e.desc or "") .. "=" .. tostring(e.last) .. "/" .. tostring(e.count)
+    end
+    return table.concat(parts, ";")
+end
+
+-- Calls done(true) once a frame has been rendered since the call, or done(false) after
+-- max_wait seconds without one.
+local function after_next_frame(done)
+    local first, waited = frame_signature(), 0
+    local function look()
+        if frame_signature() ~= first then
+            done(true)
+        elseif waited >= opts.max_wait then
+            done(false)
+        else
+            waited = waited + 0.1
+            mp.add_timeout(0.1, look)
+        end
+    end
+    mp.add_timeout(0.1, look)
+end
+
+-- Whether the last frame had a pass the no-shader baseline does not.
+local baseline = {}
+local function own_pass_ran()
+    for desc, n in pairs(pass_counts()) do
+        if n > (baseline[desc] or 0) then
+            return true
+        end
+    end
+    return false
+end
 
 mp.enable_messages("warn")
 mp.register_event("log-message", function(e)
@@ -118,7 +172,7 @@ local function finish()
         string.format(
             "%s: %d files, %d with //!PARAM (%d params), %d with tunable #defines (%d), "
                 .. "%d parse mismatches, %d Lua errors, %d unmapped compile errors, "
-                .. "%d parsed but failed to compile or run",
+                .. "%d parsed but failed to compile or run, %d loaded but never ran",
             vo,
             totals.files,
             totals.with_params,
@@ -128,7 +182,8 @@ local function finish()
             totals.mismatch,
             totals.crash,
             totals.unmapped,
-            totals.runtime
+            totals.runtime,
+            totals.notrun
         )
     )
     mp.commandv("quit", problems > 0 and "1" or "0")
@@ -163,94 +218,102 @@ step = function()
     buffer, capturing = {}, true
     mp.set_property_native("glsl-shaders", { path })
     mp.add_timeout(opts.settle, function()
-        capturing = false
-        mp.set_property_native("glsl-shaders", {})
-        local errs, compile, first = 0, 0, nil
-        for _, msg in ipairs(buffer) do
-            if msg.level == "error" or msg.level == "fatal" then
-                errs = errs + 1
-                first = first or msg.text:gsub("%s+$", "")
-                if msg.text:find("^input:%d+: error") or msg.text:find("^0[:(]%d+") then
-                    compile = compile + 1
+        after_next_frame(function(rendered)
+            capturing = false
+            local ran = rendered and own_pass_ran()
+            mp.set_property_native("glsl-shaders", {})
+            local errs, compile, first = 0, 0, nil
+            for _, msg in ipairs(buffer) do
+                if msg.level == "error" or msg.level == "fatal" then
+                    errs = errs + 1
+                    first = first or msg.text:gsub("%s+$", "")
+                    if msg.text:find("^input:%d+: error") or msg.text:find("^0[:(]%d+") then
+                        compile = compile + 1
+                    end
                 end
             end
-        end
-        -- Only a parse-stage rejection counts against hookdial's prediction; a shader that
-        -- parses but fails to compile or run is mpv's (or the shader's) business, recorded in
-        -- the "mpv" column as "runtime-error".
-        local parse_failed = false
-        for _, msg in ipairs(buffer) do
-            local t = msg.text
-            if
-                (msg.level == "error" or msg.level == "fatal")
-                and (
-                    t:find("Failed to parse user shader", 1, true)
-                    or t:find("^Error while parsing")
-                    or t:find("^Unrecognized")
-                    or t:find("^Missing")
-                    or t:find("^Expected PARAM header")
-                    or t:find("^ENUM parameter")
-                    or t:find("too many parameters", 1, true)
-                )
-            then
-                parse_failed = true
-            end
-        end
-        local loads = not parse_failed
-        if loads and errs > 0 then
-            totals.runtime = totals.runtime + 1
-        end
-        if predicted ~= nil and predicted ~= loads then
-            totals.mismatch = totals.mismatch + 1
-            local kinds = {}
-            for _, e in ipairs(p.errors) do
-                kinds[#kinds + 1] = e.kind .. "@" .. tostring(e.line)
-            end
-            problem(
-                path,
-                string.format(
-                    "hookdial predicts loads=%s, mpv says %s (parse errors: %s; mpv: %s)",
-                    tostring(predicted),
-                    tostring(loads),
-                    table.concat(kinds, ","),
-                    tostring(first)
-                )
-            )
-        end
-        local mapped = "-"
-        if compile > 0 then
-            local c = errors.new({ { name = opts_mod.shader_name(path), source = path, text = text, parse = p } })
-            local events = {}
+            -- Only a parse-stage rejection counts against hookdial's prediction; a shader that
+            -- parses but fails to compile or run is mpv's (or the shader's) business, recorded in
+            -- the "mpv" column as "runtime-error".
+            local parse_failed = false
             for _, msg in ipairs(buffer) do
-                for _, e in ipairs(c:feed(msg)) do
+                local t = msg.text
+                if
+                    (msg.level == "error" or msg.level == "fatal")
+                    and (
+                        t:find("Failed to parse user shader", 1, true)
+                        or t:find("^Error while parsing")
+                        or t:find("^Unrecognized")
+                        or t:find("^Missing")
+                        or t:find("^Expected PARAM header")
+                        or t:find("^ENUM parameter")
+                        or t:find("too many parameters", 1, true)
+                    )
+                then
+                    parse_failed = true
+                end
+            end
+            local loads = not parse_failed
+            if loads and errs > 0 then
+                totals.runtime = totals.runtime + 1
+            elseif loads and rendered and not ran then
+                totals.notrun = totals.notrun + 1
+            end
+            if predicted ~= nil and predicted ~= loads then
+                totals.mismatch = totals.mismatch + 1
+                local kinds = {}
+                for _, e in ipairs(p.errors) do
+                    kinds[#kinds + 1] = e.kind .. "@" .. tostring(e.line)
+                end
+                problem(
+                    path,
+                    string.format(
+                        "hookdial predicts loads=%s, mpv says %s (parse errors: %s; mpv: %s)",
+                        tostring(predicted),
+                        tostring(loads),
+                        table.concat(kinds, ","),
+                        tostring(first)
+                    )
+                )
+            end
+            local mapped = "-"
+            if compile > 0 then
+                local c = errors.new({ { name = opts_mod.shader_name(path), source = path, text = text, parse = p } })
+                local events = {}
+                for _, msg in ipairs(buffer) do
+                    for _, e in ipairs(c:feed(msg)) do
+                        events[#events + 1] = e
+                    end
+                end
+                for _, e in ipairs(c:flush()) do
                     events[#events + 1] = e
                 end
-            end
-            for _, e in ipairs(c:flush()) do
-                events[#events + 1] = e
-            end
-            mapped = "no"
-            for _, e in ipairs(events) do
-                if e.kind == "compile" and e.source == path then
-                    mapped = "line " .. tostring(e.line)
+                mapped = "no"
+                for _, e in ipairs(events) do
+                    if e.kind == "compile" and e.source == path then
+                        mapped = "line " .. tostring(e.line)
+                    end
+                end
+                if mapped == "no" then
+                    totals.unmapped = totals.unmapped + 1
+                    problem(path, "compile error not mapped to the shader")
                 end
             end
-            if mapped == "no" then
-                totals.unmapped = totals.unmapped + 1
-                problem(path, "compile error not mapped to the shader")
-            end
-        end
-        rows[#rows + 1] = {
-            path:sub(#opts.dir + 2),
-            #p.params,
-            #p.defines,
-            sliders,
-            tostring(predicted),
-            (loads and errs > 0) and "runtime-error" or tostring(loads),
-            compile,
-            mapped,
-        }
-        mp.add_timeout(0.2, step)
+            rows[#rows + 1] = {
+                path:sub(#opts.dir + 2),
+                #p.params,
+                #p.defines,
+                sliders,
+                tostring(predicted),
+                (loads and errs > 0) and "runtime-error"
+                    or not rendered and "noframe"
+                    or (loads and not ran) and "notrun"
+                    or tostring(loads),
+                compile,
+                mapped,
+            }
+            mp.add_timeout(0.2, step)
+        end)
     end)
 end
 
@@ -261,6 +324,9 @@ mp.observe_property("vo-configured", "bool", function(_, configured)
         walk(opts.dir)
         table.sort(files)
         mp.msg.info(string.format("%s: %d shader files under %s", vo, #files, opts.dir))
-        mp.add_timeout(0.5, step)
+        mp.add_timeout(opts.settle, function()
+            baseline = pass_counts()
+            step()
+        end)
     end
 end)
