@@ -59,6 +59,20 @@ jobs:
           export HOOKDIAL_TEST_SCREEN=xwd
           MPV=mpv-sw TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu-next gpu
 
+  catalogue:
+    # The shader catalogue's tools (catalogue/): Python, standard library only, no mpv or network.
+    name: catalogue tools (Python 3.11)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Catalogue tests
+        run: |
+          python catalogue/tests/test_catalogue.py
+          python catalogue/tests/test_shader_costs.py
+
   lint:
     name: luacheck and stylua
     runs-on: ubuntu-24.04

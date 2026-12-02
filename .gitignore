@@ -2,3 +2,4 @@
 *.tmp
 /tests/tmp/*
 !/tests/tmp/README
+__pycache__/

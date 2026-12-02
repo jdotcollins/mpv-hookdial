@@ -63,6 +63,8 @@ tests/
   unit/test_*.lua    unit tests, one file per module
   fixtures/          shaders, expected.lua, captured logs
   tools/             fixture_check.lua, census.lua, cost.lua (real renderer, local only)
+catalogue/           the shader catalogue: inputs, Python tools (catalogue.py, shader_costs.py) and their
+                     tests; not part of the script (catalogue/README.md)
 docs/spec.md         this file
 ```
 
