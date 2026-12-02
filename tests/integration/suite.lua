@@ -172,20 +172,14 @@ local function use(name)
 end
 
 -- Pauses and returns true once the renderer is idle (vo-passes stays the same for 0.5 s);
--- the signature is kept in idle_sig. Skips (returns false) when it keeps drawing, or when
--- the renderer keeps no pass timing history.
+-- the signature is kept in idle_sig. Skips (returns false) when it keeps drawing, or on vo=gpu
+-- when HOOKDIAL_TEST_NO_REDRAW_TIMING=1 (Mesa's software OpenGL, see the CI job).
 local idle_sig
 local function paused_idle()
-    -- A renderer that keeps no timing history (Mesa's software OpenGL: every pass stays at one
-    -- sample while playing, and a redraw records none) cannot show a redraw this way.
-    mp.set_property_bool("pause", false)
-    sleep(0.5)
-    local most = 0
-    for _, e in ipairs((mp.get_property_native("vo-passes") or {}).fresh or {}) do
-        most = math.max(most, tonumber(e.count) or 0)
-    end
-    if most <= 1 then
-        skip("paused redraw: this renderer keeps no pass timing history (vo-passes counts stay at 1)")
+    -- Mesa's software OpenGL (CI) records no pass timings for a redraw while paused, so a
+    -- redraw cannot be seen through vo-passes there; the CI job sets this.
+    if os.getenv("HOOKDIAL_TEST_NO_REDRAW_TIMING") == "1" and mp.get_property("current-vo") == "gpu" then
+        skip("paused redraw: vo-passes records no redraw timings on this renderer (Mesa OpenGL)")
         return false
     end
     mp.set_property_bool("pause", true)

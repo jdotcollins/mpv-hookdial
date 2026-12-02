@@ -54,6 +54,9 @@ jobs:
         run: |
           printf '#!/bin/sh\nexec mpv --gpu-sw=yes "$@"\n' > /usr/local/bin/mpv-sw
           chmod +x /usr/local/bin/mpv-sw
+          # Mesa's OpenGL records no pass timings for a redraw while paused (vo-passes: redraw
+          # count 0), so the two paused-redraw checks are skipped on vo=gpu here.
+          export HOOKDIAL_TEST_NO_REDRAW_TIMING=1
           MPV=mpv-sw TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu-next gpu
 
   lint:
