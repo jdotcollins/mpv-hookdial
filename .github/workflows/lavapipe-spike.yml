@@ -1,0 +1,61 @@
+# Plan step 2.0 (spike, not for main): can a GPU-less GitHub runner run mpv shaders on a software
+# renderer? Vulkan through Mesa's lavapipe for vo=gpu-next, OpenGL through llvmpipe for vo=gpu, under
+# Xvfb. Compile and run only; timings from a software renderer mean nothing.
+name: lavapipe spike
+
+on:
+  push:
+    branches: [spike/lavapipe]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arch:
+    name: Arch (current mpv), lavapipe + llvmpipe
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    timeout-minutes: 30
+    steps:
+      - name: Install mpv, Mesa software drivers, Xvfb
+        run: |
+          pacman -Syu --noconfirm --needed mpv vulkan-swrast mesa xorg-server-xvfb vulkan-tools git which
+      - uses: actions/checkout@v4
+      - name: Versions and devices
+        run: |
+          mpv --version | head -n 3
+          xvfb-run -a vulkaninfo --summary 2>&1 | grep -iE "deviceName|driverName|apiVersion" || true
+      - name: Integration suite, vo=gpu-next (Vulkan, lavapipe)
+        continue-on-error: true
+        run: |
+          printf '#!/bin/sh\nexec mpv --gpu-api=vulkan "$@"\n' > /usr/local/bin/mpv-vk && chmod +x /usr/local/bin/mpv-vk
+          MPV=mpv-vk TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu-next
+      - name: Integration suite, vo=gpu (OpenGL, llvmpipe)
+        continue-on-error: true
+        run: |
+          printf '#!/bin/sh\nexec mpv --gpu-api=opengl "$@"\n' > /usr/local/bin/mpv-gl && chmod +x /usr/local/bin/mpv-gl
+          MPV=mpv-gl TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu
+      - name: Fetch two shader packs (pinned, as in the local corpus)
+        run: |
+          mkdir -p tests/tmp/corpus && cd tests/tmp/corpus
+          git clone -q https://github.com/bloc97/Anime4K.git && git -C Anime4K checkout -q 7684e95
+          git clone -q https://github.com/hhirtz/mpv-retro-shaders.git && git -C mpv-retro-shaders checkout -q f4ea211
+          find . -name '*.glsl' -o -name '*.hook' | wc -l
+      - name: Census, vo=gpu-next (lavapipe), 1x and enlarged
+        continue-on-error: true
+        run: |
+          for g in "160x120 color=c=0x808080:s=160x120:d=3600" "640x480 color=c=0x808080:s=160x120:d=3600,format=yuv420p"; do
+            set -- $g
+            echo "== window $1"
+            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config --vo=gpu-next --gpu-api=vulkan \
+              --hidpi-window-scale=no --geometry=$1 --keep-open=yes --osd-level=0 --msg-level=all=warn,census=info \
+              --script=tests/tools/census.lua --script-opts=census-dir=$PWD/tests/tmp/corpus,census-out=tests/tmp \
+              "av://lavfi:$2" 2>&1 | grep -v "translating" | tail -n 25
+            cp tests/tmp/census-gpu-next.tsv "tests/tmp/census-$1.tsv" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: census
+          path: tests/tmp/census-*.tsv
