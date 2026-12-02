@@ -26,6 +26,13 @@ jobs:
         run: |
           mpv --version | head -n 3
           xvfb-run -a vulkaninfo --summary 2>&1 | grep -iE "deviceName|driverName|apiVersion" || true
+      - name: Diagnose the video output
+        continue-on-error: true
+        run: |
+          for c in "--vo=gpu-next --gpu-api=vulkan" "--vo=gpu-next --gpu-context=x11vk" "--vo=gpu --gpu-api=opengl" "--vo=gpu-next --gpu-api=opengl" "--vo=gpu --gpu-context=x11egl"; do
+            echo "=== $c"
+            xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config $c --ao=null --frames=10 -v               "av://lavfi:testsrc2=s=320x240" 2>&1 | grep -iE "vo/|vulkan|libplacebo|egl|glx|error|fail|context" | head -n 40
+          done
       - name: Integration suite, vo=gpu-next (Vulkan, lavapipe)
         continue-on-error: true
         run: |
