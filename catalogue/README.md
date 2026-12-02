@@ -49,7 +49,7 @@ their tests. The tools are Python 3.11+ with the standard library only.
 | `census.tsv` | Whether mpv loaded and ran each file, per renderer (`gpu-next`, `gpu`) and size (`1x`, `up`) | `tests/tools/census.lua`, four runs |
 | `sliders.tsv` | How many sliders hookdial shows for each file | the census (`sliders` column) |
 | `shader-costs.json` | GPU time per frame of each file, two scenarios, with a light / medium / heavy class | `tests/tools/cost.ps1`, then `tools/shader_costs.py` |
-| `curation.json` | Which files go in the catalogue, with a one-line description and a category | by hand (plan step 2.3) |
+| `curation.json` | Which files go in the catalogue, with a one-line description, a category and, optionally, the value its tuning preview moves | by hand (plan step 2.3) |
 | `footage.json` | The open-film clips the previews use: source files, cut points, credits | by hand |
 | `previews.json` | Each preview clip's URL, sha256 and size, merged into the catalogue | `tools/previews.py manifest` |
 | `shader-catalogue.json` | The catalogue | `tools/catalogue.py build` |
@@ -103,6 +103,10 @@ From the repository root, with mpv and a GPU (the measurements are local, never 
    left and the shader on the right for subtle shaders (upscale, sharpen, denoise, deband, other).
    Then `thumbs`, `showcase` and `gallery` refresh `previews/` and the table above (commands at the top of
    `tools/previews.py`; `showcase` needs a font file for the labels, e.g. DejaVu Sans Bold).
+   **Tuning clips** (optional; mpv with a GPU): an entry whose curation has `"tuning": {"value", "from",
+   "to"}` gets a clip of hookdial's menu moving that value. `tools/tuning.py plan` checks every `tuning`
+   against hookdial without a window; `capture` opens an mpv window and drives the menu (commands at the top
+   of `tools/tuning.py`). Pass both folders to `manifest` (`--previews <walls> --previews <tuning>`).
 8. **Release**: tag `catalogue-<YYYY.MM.DD>` and attach `shader-catalogue.json` and the preview clips.
 
 ## Footage credits
@@ -124,6 +128,7 @@ applied, tiled).
 python catalogue/tests/test_catalogue.py
 python catalogue/tests/test_shader_costs.py
 python catalogue/tests/test_previews.py
+python catalogue/tests/test_tuning.py
 ```
 
 They need neither mpv nor the network, and run in CI.
