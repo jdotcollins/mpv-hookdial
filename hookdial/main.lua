@@ -771,11 +771,16 @@ local function shader_entry(rel)
     return (o.shader_dir:gsub("[/\\]+$", "")) .. "/" .. rel
 end
 
--- A path in a form two spellings of one file share: expanded, forward slashes, and on
--- Windows without case.
+-- A path in a form two spellings of one file share: expanded, made absolute against mpv's
+-- working folder (a relative shader_dir or glsl-shaders entry is read from there), forward
+-- slashes, and on Windows without case.
 local WINDOWS = package.config:sub(1, 1) == "\\"
 local function same_file_key(path)
-    local p = r:expand(path):gsub("\\", "/"):gsub("/+", "/")
+    local p = r:expand(path)
+    if not reload.is_absolute(p) then
+        p = utils.join_path(utils.getcwd() or "", p)
+    end
+    p = p:gsub("\\", "/"):gsub("/%./", "/"):gsub("/+", "/")
     return WINDOWS and p:lower() or p
 end
 
@@ -790,14 +795,23 @@ local function index_in_list(list, path)
     return nil
 end
 
--- Sets glsl-shaders and rebuilds at once, so the menu reopens on the new list; the observer
--- then finds the model current and skips its own rebuild. select is the row id to select.
-local function set_shaders(list, select)
+-- Changes glsl-shaders through edit(list), which changes the list in place and returns the
+-- row id to select, or false to change nothing. Pending values are applied first and the list
+-- is read after that: applying a #define swaps in a new copy and deletes the old one, so a list
+-- read earlier could name a deleted file. Then rebuilds at once, so the menu reopens on the new
+-- list; the observer finds the model current and skips its own rebuild.
+local function set_shaders(edit)
     flush_all()
+    local list = shader_list()
+    local select = edit(list)
+    if select == false then
+        return false
+    end
     mp.set_property_native("glsl-shaders", list)
     rebuild()
     state.selected_id = select
     refresh()
+    return true
 end
 
 -- Lists the shader files in shader_dir with mp.input.select and calls on_pick with the
@@ -853,9 +867,10 @@ end
 
 local function add_shader()
     pick_shader("Add shader:", nil, nil, function(entry)
-        local list = shader_list()
-        list[#list + 1] = entry
-        set_shaders(list, tostring(#list))
+        set_shaders(function(list)
+            list[#list + 1] = entry
+            return tostring(#list)
+        end)
     end)
 end
 
@@ -869,14 +884,18 @@ local function change_shader()
     end
     local sh = state.shaders[i]
     pick_shader("Change " .. opts.shader_name(sh.source) .. " to:", sh.source, nil, function(entry)
-        local list = shader_list()
-        local at = index_in_list(list, sh.path)
-        if not at then
+        -- sh.path is current here: applying a pending value updates it with the new copy.
+        local changed = set_shaders(function(list)
+            local at = index_in_list(list, sh.path)
+            if not at then
+                return false
+            end
+            list[at] = entry
+            return tostring(at)
+        end)
+        if not changed then
             mp.osd_message("hookdial: the shader list changed; pick again")
-            return
         end
-        list[at] = entry
-        set_shaders(list, tostring(at))
     end)
 end
 
@@ -887,14 +906,17 @@ local function remove_shader()
     if not sh then
         return
     end
-    local list = shader_list()
-    local at = index_in_list(list, sh.path)
-    if not at then
-        return
+    local removed = set_shaders(function(list)
+        local at = index_in_list(list, sh.path)
+        if not at then
+            return false
+        end
+        table.remove(list, at)
+        return list[at] and tostring(at) or (#list > 0 and tostring(#list) or nil)
+    end)
+    if removed then
+        mp.osd_message("hookdial: removed " .. opts.shader_name(sh.source))
     end
-    table.remove(list, at)
-    set_shaders(list, list[at] and tostring(at) or (#list > 0 and tostring(#list) or nil))
-    mp.osd_message("hookdial: removed " .. opts.shader_name(sh.source))
 end
 
 -- hookdial/pick, without the menu: the chosen shader replaces every loaded one, or the first
@@ -908,7 +930,13 @@ local function pick_alone()
     end
     local first = state.shaders[1]
     pick_shader("Use shader:", first and first.source, "(no shader)", function(entry)
-        set_shaders(entry and { entry } or {}, entry and "1" or nil)
+        set_shaders(function(list)
+            for k = #list, 1, -1 do
+                list[k] = nil
+            end
+            list[1] = entry or nil
+            return entry and "1" or nil
+        end)
         mp.osd_message("hookdial: " .. (entry and opts.shader_name(entry) or "no shader"))
     end)
 end

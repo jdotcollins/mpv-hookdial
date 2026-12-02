@@ -412,6 +412,28 @@ local function suite()
         "x removes the selected (added) shader: " .. utils.format_json(shader_list())
     )
     expect_pixel(GREY, "the removed shader no longer runs")
+    -- A value still waiting to apply when x is pressed: applying it swaps in a new copy and
+    -- deletes the old one, so the list must be read after that, not before.
+    hookdial("close")
+    mp.set_property_native("glsl-shaders", { shaders .. "/gain_define.glsl", shaders .. "/gain.glsl" })
+    sleep(0.3)
+    open_menu()
+    key("Down")
+    key("Shift+Right")
+    expect_pixel(154, "#define amount at 1.2 before removing the other shader")
+    key("Shift+Right")
+    key("Down")
+    key("x")
+    local left
+    check(
+        wait_for(function()
+            local l = shader_list()
+            left = l[1]
+            return #l == 1 and left:find("gain_define.hd", 1, true) and read(left) ~= nil
+        end, 3),
+        "x with a value pending keeps a copy that exists: " .. tostring(left)
+    )
+    expect_pixel(179, "and the pending value (1.4) applied")
     hookdial("close")
     mp.command("script-binding hookdial/pick")
     console_open()

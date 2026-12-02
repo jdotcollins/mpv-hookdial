@@ -603,10 +603,13 @@ Behaviour:
 - Presets file writes: write `<file>.tmp`, remove the old file, rename (Windows can't rename
   over an existing file).
 - The picker puts `<shader_dir>/<rel>` into `glsl-shaders` as written (so `~~` stays), and
-  marks files already loaded (compared after expand-path, without case on Windows).
+  marks files already loaded (compared after expand-path, made absolute against the working folder, without case
+  on Windows).
   `change_shader` replaces the entry in place, so a chain keeps its order; with no shader
   loaded it adds. It finds the entry again by path when the console closes, since the list
-  may have changed meanwhile. After setting the list, main rebuilds at once (so the menu
+  may have changed meanwhile. Pending values are applied before the list is read (applying a
+  #define swaps in a new copy and deletes the old one, so an earlier read could name a
+  deleted file). After setting the list, main rebuilds at once (so the menu
   reopens on the new shaders) and selects the new shader's row; the `glsl-shaders` observer
   skips its rebuild when the model already matches the list. Values changed on a replaced
   shader are not carried to the new one (values are kept by source file).
