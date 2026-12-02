@@ -67,6 +67,10 @@ frame, from mpv's own pass timers, with a 1080p video shrunk into a 640x360 wind
 video enlarged to 1280x720. It writes `tests/tmp/cost/cost-<scenario>-<vo>.tsv`; see the
 comment at the top of `tests/tools/cost.lua`.
 
+[`catalogue/`](catalogue/README.md) is the shader catalogue: a curated list of third-party shaders with their
+licence, renderer support, slider count and GPU cost, built from the census and cost tools above. Its README has
+the whole pipeline.
+
 Contributions arrive as pull requests against `main`. Read section 8 of the spec first.
 
 ## License
