@@ -330,6 +330,26 @@ return function(t)
         t.eq({ events[1].shader, events[1].line }, { nil, nil })
     end)
 
+    t.test("a source dump does not outlive a flush", function()
+        local text = "//!HOOK MAIN\nvec4 hook() {\n    retrun  vec4(1.0);\n}\n"
+        local c =
+            errors.new({ { name = "g", source = "C:/g.glsl", text = text, parse = { params = {}, errors = {} } } })
+        local msg = function(s)
+            return { prefix = "vo/gpu/opengl", level = "error", text = s .. "\n" }
+        end
+        for _, m in ipairs({
+            msg("fragment shader source:"),
+            msg("[ 10] vec4 hook() {"),
+            msg("[ 11]     retrun  vec4(1.0);"),
+            msg("[ 12] }"),
+        }) do
+            c:feed(m)
+        end
+        t.eq(#c:flush(), 0)
+        local events = feed_all(c, { msg("0:11(5): error: a later, unrelated error") })
+        t.eq({ events[1].shader, events[1].line }, { nil, nil })
+    end)
+
     t.test("a compile error is mapped through the fragment section, not the vertex one", function()
         local c = errors.new({ shader("broken_glsl") })
         local events = feed_all(c, messages("gpu-next.broken_glsl"))

@@ -494,6 +494,7 @@ end
 -- Close any open dump; main calls this 100 ms after the last message.
 function M.flush(self)
     local events = {}
+    self.recent = nil -- a dump still waiting for its error belongs to no later error
     local p = self.pending
     if p then
         self.pending = nil
