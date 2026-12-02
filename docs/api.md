@@ -33,8 +33,8 @@ A `shaders` entry (example values):
       "value": "SLOT", "default": "APERTURE", "changed": true, "desc": "Phosphor mask" },
     { "kind": "param", "name": "scanlines", "type": "float", "value": 1.0, "default": 1.0,
       "min": 0.0, "max": 2.0, "changed": false },
-    { "kind": "define", "name": "SHARPNESS", "value": 0.5, "default": 0.5, "min": 0, "max": 1,
-      "changed": false }
+    { "kind": "define", "name": "SHARPNESS", "type": "float", "value": 0.5, "default": 0.5,
+      "min": 0, "max": 1, "changed": false }
   ] }
 ```
 
@@ -45,6 +45,10 @@ A `shaders` entry (example values):
   why.
 - `values` lists every `//!PARAM` and `#define`, even where the menu hides `#define`
   sliders (see the `defines` option).
+- `type`: for a `//!PARAM`, its declared type (`"float"`, `"int"`, `"uint"` or `"define"`).
+  For a `#define`, `"int"` when every `#define` of that name is written as a whole number
+  (`4`, not `4.0`), else `"float"`; an `"int"` value moves in whole steps and hookdial
+  writes it back without a decimal point.
 - ENUM values are names, and an ENUM has no `min` or `max`. Other numbers are JSON numbers;
   `min`, `max` and `desc` are absent when the shader doesn't give them.
 

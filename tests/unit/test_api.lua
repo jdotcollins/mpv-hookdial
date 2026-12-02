@@ -101,6 +101,14 @@ return function(t)
         t.ok(kinds.param == 1 and (kinds.define or 0) > 0, "params and defines")
     end)
 
+    t.test("snapshot: a #define's type is int for whole numbers, float otherwise", function()
+        local types = {}
+        for _, v in ipairs(api.snapshot(load({ "defines_only" }), {})[1].values) do
+            types[v.name] = v.type
+        end
+        t.eq(types, { curve_height = "float", taps = "int", bias = "float", tiny = "float", shared_amount = "float" })
+    end)
+
     t.test("snapshot: status and message come from the shader row", function()
         local m = load({ "params_mixed", "params_mixed" })
         local s = api.snapshot(m, {})
