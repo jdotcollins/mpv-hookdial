@@ -73,6 +73,19 @@ local function rendered()
     return table.concat(parts, ",")
 end
 
+-- For a failure message: how many fresh and redraw passes, and their sample counts and last times.
+local function passes_summary()
+    local p = mp.get_property_native("vo-passes") or {}
+    local out = {}
+    for _, kind in ipairs({ "fresh", "redraw" }) do
+        local list = p[kind] or {}
+        local first = list[1] or {}
+        out[#out + 1] =
+            string.format("%s %d (first: count %s, last %s)", kind, #list, tostring(first.count), tostring(first.last))
+    end
+    return table.concat(out, "; ")
+end
+
 -- Coroutine helpers: the suite body runs as a coroutine resumed by timers.
 local co
 
@@ -211,7 +224,7 @@ local function suite()
             wait_for(function()
                 return rendered() ~= idle_sig
             end, 2),
-            "a glsl-shader-opts change while paused renders a frame"
+            "a glsl-shader-opts change while paused renders a frame (" .. passes_summary() .. ")"
         )
         expect_pixel(90, "the paused frame shows the new value")
     end
@@ -246,7 +259,7 @@ local function suite()
             wait_for(function()
                 return rendered() ~= idle_sig
             end, 5),
-            "a hot reload while paused renders a frame"
+            "a hot reload while paused renders a frame (" .. passes_summary() .. ")"
         )
     end
     expect_pixel(77, "an edit is reloaded with amount still 1.2", 5)
@@ -291,6 +304,10 @@ local function suite()
     end, 5) ~= nil, "the same error again still shows as failed: " .. tostring(status()))
     write(define, original)
     expect_pixel(154, "fixing it again recovers", 5)
+    -- The status follows the reload a moment after the picture on a slow renderer.
+    wait_for(function()
+        return status() ~= "failed" or nil
+    end, 3)
     check(status() ~= "failed", "the failure clears once the text compiles: " .. tostring(status()))
     hookdial("publish", "off")
     hookdial("watch", "off")
