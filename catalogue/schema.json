@@ -140,6 +140,17 @@
             "description": "Number of tunable values hookdial shows for the shader.",
             "minimum": 0
           },
+          "previews": {
+            "type": "object",
+            "title": "Previews",
+            "description": "Optional short clips: wall (a 3x3 video wall with the shader, from tools/previews.py) and tuning (hookdial adjusting it).",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "wall": { "$ref": "#/$defs/file" },
+              "tuning": { "$ref": "#/$defs/file" }
+            }
+          },
           "cost": {
             "title": "Cost",
             "description": "Measured GPU time per frame, or null when this exact file was not measured.",
@@ -153,6 +164,16 @@
     }
   },
   "$defs": {
+    "file": {
+      "type": "object",
+      "required": ["url", "sha256", "size"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "pattern": "^https://(raw\\.githubusercontent\\.com|gist\\.githubusercontent\\.com|github\\.com)/" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 33554432 }
+      }
+    },
     "cost": {
       "type": "object",
       "title": "Cost",

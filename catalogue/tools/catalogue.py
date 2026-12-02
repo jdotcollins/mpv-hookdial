@@ -36,6 +36,8 @@ SCHEMA = 1
 TESTED_KEYS = ("mpv", "gpu", "driver", "vo")
 TOP_KEYS = ["schema", "version", "tested", "note", "shaders"]
 ENTRY_KEYS = ["id", "name", "description", "category", "download", "source", "licence", "renderers", "sliders", "cost"]
+OPTIONAL_KEYS = ["previews"]          # added after the required keys when there are any
+PREVIEW_KINDS = ["wall", "tuning"]    # tools/previews.py: a video wall with the shader; hookdial tuning it
 NOTE = ("Files are not hosted here: each entry links to its upstream file at a "
         "pinned commit. Check the sha256 before using a download.")
 
@@ -107,8 +109,9 @@ def text_sha256(data: bytes) -> str:
 
 # ---- build ---------------------------------------------------------------------------------------------------------
 
-def build(inputs, corpus, costs_path, version, out):
-    """Assemble the catalogue and write it to `out`; returns the shader count."""
+def build(inputs, corpus, costs_path, version, out, previews_path=None):
+    """Assemble the catalogue and write it to `out`; returns the shader count. `previews_path` is an optional
+    manifest from tools/previews.py: {name: {"wall"|"tuning": {url, sha256, size}}}."""
     if not VERSION_RE.match(version):
         raise BuildError(f"version {version!r} must look like 2026.12.02 or 2026.12.02.1")
 
@@ -155,6 +158,11 @@ def build(inputs, corpus, costs_path, version, out):
 
     shaders = [_build_entry(n, cur, sources, licence_rows, census, sliders, by_sha, corpus)
                for n, cur in enumerate(entries)]
+    if previews_path:
+        previews = _load_json(previews_path)
+        for entry in shaders:
+            if entry["name"] in previews:
+                entry["previews"] = previews[entry["name"]]
     doc = {"schema": SCHEMA, "version": version, "tested": tested, "note": NOTE, "shaders": shaders}
 
     errors = validate(doc)
@@ -367,7 +375,7 @@ def validate(doc):
             if key not in entry:
                 errors.append(f"{label}: missing key {key!r}")
         for key in entry:
-            if key not in ENTRY_KEYS:
+            if key not in ENTRY_KEYS + OPTIONAL_KEYS:
                 errors.append(f"{label}: unexpected key {key!r}")
 
         if not isinstance(entry.get("name"), str) or not entry["name"]:
@@ -427,6 +435,16 @@ def validate(doc):
         if not _is_int(sliders) or sliders < 0:
             errors.append(f"{label}: 'sliders' must be an integer >= 0")
 
+        previews = entry.get("previews")
+        if previews is not None:
+            if not isinstance(previews, dict) or not previews:
+                errors.append(f"{label}: 'previews' must be a non-empty JSON object")
+            else:
+                for kind, clip in previews.items():
+                    if kind not in PREVIEW_KINDS:
+                        errors.append(f"{label}: previews.{kind} is not one of {', '.join(PREVIEW_KINDS)}")
+                    errors.extend(f"{label}: previews.{kind}.{e}" for e in _file_errors(clip))
+
         cost = entry.get("cost")
         if cost is not None:
             if not isinstance(cost, dict):
@@ -442,6 +460,23 @@ def validate(doc):
     return errors
 
 
+def _file_errors(f):
+    """Problems with a {url, sha256, size} object (a download or a preview clip)."""
+    if not isinstance(f, dict):
+        return ["must be a JSON object with url, sha256 and size"]
+    errors = []
+    url = f.get("url")
+    host = urlparse(url).netloc if isinstance(url, str) else ""
+    if not isinstance(url, str) or not url.startswith("https://") or host not in URL_HOSTS:
+        errors.append(f"url {url!r} must be https:// on one of {', '.join(sorted(URL_HOSTS))}")
+    if not isinstance(f.get("sha256"), str) or not SHA_RE.fullmatch(f["sha256"]):
+        errors.append(f"sha256 {f.get('sha256')!r} is not 64 lowercase hex digits")
+    size = f.get("size")
+    if not _is_int(size) or size <= 0 or size > MAX_FETCH_BYTES:
+        errors.append(f"size must be an integer from 1 to {MAX_FETCH_BYTES}")
+    return errors
+
+
 # ---- command line --------------------------------------------------------------------------------------------------
 
 def main(argv=None):
@@ -454,6 +489,7 @@ def main(argv=None):
     p_build.add_argument("--costs", required=True, help="shader-costs.json from the measurement pass")
     p_build.add_argument("--version", required=True, help="catalogue version, e.g. 2026.12.02")
     p_build.add_argument("--out", required=True, help="output catalogue JSON path")
+    p_build.add_argument("--previews", help="optional preview manifest from tools/previews.py")
 
     p_check = sub.add_parser("check", help="download every entry and compare sha256 and size")
     p_check.add_argument("catalogue", help="catalogue JSON path")
@@ -462,7 +498,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
-            count = build(args.inputs, args.corpus, args.costs, args.version, args.out)
+            count = build(args.inputs, args.corpus, args.costs, args.version, args.out, args.previews)
             print(f"wrote {count} shaders to {args.out}")
             return 0
         doc = _load_json(args.catalogue)

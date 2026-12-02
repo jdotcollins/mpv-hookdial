@@ -1,0 +1,76 @@
+{
+ "seconds": 6,
+ "films": {
+  "bbb": {
+   "title": "Big Buck Bunny",
+   "credit": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm",
+   "sources": {
+    "480p": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.480p.vp9.webm",
+    "240p": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.240p.vp9.webm"
+   },
+   "crop": null
+  },
+  "sintel": {
+   "title": "Sintel (trailer)",
+   "credit": "(c) copyright Blender Foundation | durian.blender.org",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Sintel_trailer-1080p.ogv",
+   "sources": {
+    "480p": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/06/Sintel_trailer-1080p.ogv/Sintel_trailer-1080p.ogv.480p.vp9.webm",
+    "240p": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/06/Sintel_trailer-1080p.ogv/Sintel_trailer-1080p.ogv.240p.vp9.webm"
+   },
+   "crop": "crop=trunc(iw/2.35*16/9/2)*2:trunc(iw/2.35/2)*2"
+  },
+  "tos": {
+   "title": "Tears of Steel",
+   "credit": "(CC) Blender Foundation | mango.blender.org",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Tears_of_Steel_1080p.webm",
+   "sources": {
+    "480p": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cb/Tears_of_Steel_1080p.webm/Tears_of_Steel_1080p.webm.480p.vp9.webm",
+    "240p": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cb/Tears_of_Steel_1080p.webm/Tears_of_Steel_1080p.webm.240p.vp9.webm"
+   },
+   "crop": "crop=trunc(ih*16/9/2)*2:ih"
+  }
+ },
+ "clips": [
+  {
+   "film": "bbb",
+   "start": 70
+  },
+  {
+   "film": "bbb",
+   "start": 200
+  },
+  {
+   "film": "bbb",
+   "start": 400
+  },
+  {
+   "film": "sintel",
+   "start": 8
+  },
+  {
+   "film": "sintel",
+   "start": 30
+  },
+  {
+   "film": "tos",
+   "start": 100
+  },
+  {
+   "film": "tos",
+   "start": 260
+  },
+  {
+   "film": "tos",
+   "start": 420
+  },
+  {
+   "film": "tos",
+   "start": 590
+  }
+ ]
+}

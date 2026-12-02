@@ -284,6 +284,36 @@ def test_default_fetch_reads_the_entry_size_plus_one():
         K._default_fetch = real
 
 
+def test_build_adds_previews_from_a_manifest():
+    with tempfile.TemporaryDirectory() as d:
+        args, out = build_args(d)
+        clip = {"url": "https://github.com/o/r/releases/download/catalogue-x/Restore.wall.mp4", "sha256": "a" * 64, "size": 100}
+        manifest = os.path.join(d, "previews.json")
+        with open(manifest, "w", encoding="utf-8") as fh:
+            json.dump({"Restore": {"wall": clip}}, fh)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert K.main(args + ["--previews", manifest]) == 0
+        by_id = {s["id"]: s for s in load(out)["shaders"]}
+        assert by_id["Anime4K/Restore.glsl"]["previews"] == {"wall": clip}
+        assert list(by_id["Anime4K/Restore.glsl"]) == K.ENTRY_KEYS + ["previews"]
+        assert "previews" not in by_id["gist-abc/ssim.glsl"]
+
+
+def test_validate_checks_previews():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, _ = run_build(d)
+        doc = load(out)
+        good = {"url": "https://github.com/o/r/releases/download/t/x.mp4", "sha256": "a" * 64, "size": 1}
+        doc["shaders"][0]["previews"] = {"wall": good}
+        assert K.validate(doc) == []
+        doc["shaders"][0]["previews"] = {"wall": dict(good, url="https://example.com/x.mp4")}
+        assert any("previews.wall.url" in e for e in K.validate(doc))
+        doc["shaders"][0]["previews"] = {"teaser": good}
+        assert any("previews.teaser is not one of" in e for e in K.validate(doc))
+        doc["shaders"][0]["previews"] = {}
+        assert any("'previews' must be a non-empty" in e for e in K.validate(doc))
+
+
 def test_validate_catches_duplicate_id():
     with tempfile.TemporaryDirectory() as d:
         _, out, _ = run_build(d)

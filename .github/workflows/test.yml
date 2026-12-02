@@ -72,6 +72,7 @@ jobs:
         run: |
           python catalogue/tests/test_catalogue.py
           python catalogue/tests/test_shader_costs.py
+          python catalogue/tests/test_previews.py
 
   lint:
     name: luacheck and stylua
