@@ -287,6 +287,69 @@ return function(t)
         t.eq({ events[1].shader, events[1].line }, { "m", 3 })
     end)
 
+    t.test("OpenGL (Mesa) prints the source before the error: still mapped (CI log, mpv 0.42)", function()
+        local text = "//!HOOK MAIN\n//!BIND HOOKED\n#define amount 1.0\nvec4 hook() {\n"
+            .. "    vec4 c = HOOKED_tex(HOOKED_pos);\n    retrun  vec4(c.rgb * amount, c.a);\n}\n"
+        local c =
+            errors.new({ { name = "g", source = "C:/g.glsl", text = text, parse = { params = {}, errors = {} } } })
+        local msg = function(s)
+            return { prefix = "vo/gpu/opengl", level = "error", text = s .. "\n" }
+        end
+        local events = feed_all(c, {
+            msg("fragment shader source:"),
+            msg("[ 40] #define MAIN_texOff(off) MAIN_tex(MAIN_pos + MAIN_pt * vec2(off))"),
+            msg("[ 41] #define amount 1.0"),
+            msg("[ 42] vec4 hook() {"),
+            msg("[ 43]     vec4 c = HOOKED_tex(HOOKED_pos);"),
+            msg("[ 44]     retrun  vec4(c.rgb * amount, c.a);"),
+            msg("[ 45] }"),
+            msg("[ 46] void main() {"),
+            msg(
+                "fragment shader compile log (status=0):\n"
+                    .. "0:44(9): error: syntax error, unexpected BASIC_TYPE_TOK, expecting ',' or ';'\n"
+                    .. "0:44(20): error: another error from the same compile"
+            ),
+            msg("shader link log (status=0): error: linking with uncompiled/unspecialized shader"),
+        })
+        t.eq(#events, 1)
+        t.eq({ events[1].shader, events[1].line }, { "g", 6 })
+        t.eq(events[1].message, "syntax error, unexpected BASIC_TYPE_TOK, expecting ',' or ';'")
+    end)
+
+    t.test("a source dump with no error after it is forgotten", function()
+        local c = errors.new({ shader("broken_glsl") })
+        local msg = function(s)
+            return { prefix = "vo/gpu/opengl", level = "error", text = s .. "\n" }
+        end
+        local events = feed_all(c, {
+            msg("fragment shader source:"),
+            msg("[  1] #version 440"),
+            msg("something else went wrong"),
+            msg("0:1(1): error: x"),
+        })
+        t.eq({ events[1].shader, events[1].line }, { nil, nil })
+    end)
+
+    t.test("a source dump does not outlive a flush", function()
+        local text = "//!HOOK MAIN\nvec4 hook() {\n    retrun  vec4(1.0);\n}\n"
+        local c =
+            errors.new({ { name = "g", source = "C:/g.glsl", text = text, parse = { params = {}, errors = {} } } })
+        local msg = function(s)
+            return { prefix = "vo/gpu/opengl", level = "error", text = s .. "\n" }
+        end
+        for _, m in ipairs({
+            msg("fragment shader source:"),
+            msg("[ 10] vec4 hook() {"),
+            msg("[ 11]     retrun  vec4(1.0);"),
+            msg("[ 12] }"),
+        }) do
+            c:feed(m)
+        end
+        t.eq(#c:flush(), 0)
+        local events = feed_all(c, { msg("0:11(5): error: a later, unrelated error") })
+        t.eq({ events[1].shader, events[1].line }, { nil, nil })
+    end)
+
     t.test("a compile error is mapped through the fragment section, not the vertex one", function()
         local c = errors.new({ shader("broken_glsl") })
         local events = feed_all(c, messages("gpu-next.broken_glsl"))

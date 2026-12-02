@@ -37,6 +37,28 @@ jobs:
         shell: pwsh
         run: tests/run.ps1 -Mpv $env:MPV
 
+  integration-linux:
+    # The GPU integration suite on Mesa's software renderers: Vulkan (lavapipe) for vo=gpu-next,
+    # OpenGL (llvmpipe) for vo=gpu, under Xvfb. Arch for a current mpv (Ubuntu 24.04 has 0.37;
+    # hookdial needs 0.39). mpv refuses software renderers unless told --gpu-sw=yes.
+    name: integration (Arch, software Vulkan and OpenGL)
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    timeout-minutes: 20
+    steps:
+      - name: Install mpv, Mesa software drivers, Xvfb
+        run: pacman -Syu --noconfirm --needed mpv vulkan-swrast mesa xorg-server-xvfb xorg-xwd
+      - uses: actions/checkout@v4
+      - run: mpv --version | head -n 1
+      - name: Integration suite, vo=gpu-next and vo=gpu
+        run: |
+          printf '#!/bin/sh\nexec mpv --gpu-sw=yes "$@"\n' > /usr/local/bin/mpv-sw
+          chmod +x /usr/local/bin/mpv-sw
+          # The paused-redraw checks read the window back from Xvfb with xwd: on OpenGL, vo-passes
+          # reports a pass's timing only 8 uses later, so one redraw while paused leaves no trace.
+          export HOOKDIAL_TEST_SCREEN=xwd
+          MPV=mpv-sw TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu-next gpu
+
   lint:
     name: luacheck and stylua
     runs-on: ubuntu-24.04

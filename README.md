@@ -3,8 +3,8 @@
 An mpv script that turns the tunable values in your shaders into on-screen sliders, and
 reloads a shader the moment you save it.
 
-**Status: v0.1.2.** Tested on Windows with mpv 0.42; Linux and macOS should work but are
-untested. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
+**Status: v0.1.2.** Tested on Windows with mpv 0.42 and a GPU, and on Linux in CI (current
+mpv on Mesa's software renderers); macOS should work but is untested. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
 
 **Install:** download `hookdial-<version>.zip` from
 [Releases](https://github.com/jdotcollins/mpv-hookdial/releases) and unzip it into mpv's
@@ -45,7 +45,9 @@ tests/run.ps1 -Mpv C:\path\to\mpv.com   # Windows
 ```
 
 The integration suite drives the real script on both GPU renderers and checks pixels. It
-opens a small mpv window, so it needs a GPU and a desktop session:
+opens a small mpv window, so it needs a renderer and a desktop session. CI runs it on Linux
+with Mesa's software renderers (lavapipe, llvmpipe) under Xvfb; see the `integration-linux`
+job in `.github/workflows/test.yml`, which also shows the `--gpu-sw=yes` mpv needs for them:
 
 ```sh
 MPV=/path/to/mpv tests/integration/run.sh                 # Linux, macOS

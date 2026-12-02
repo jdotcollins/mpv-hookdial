@@ -205,8 +205,9 @@ Ctrl+w     script-message-to hookdial preset-load crt-hyllian warm
   `uint` params, and those that call libplacebo's `linearize()` or `delinearize()` (many
   CRT shaders do). On `vo=gpu` mpv cannot load them, so hookdial shows "needs vo=gpu-next"
   on their row and no sliders.
-- Only Windows is tested so far. Compile errors from OpenGL drivers on Linux and macOS are
-  recognised on a best-effort basis; please send a log if they show without a line number.
+- Tested on Windows with a GPU, and on Linux in CI with Mesa's software renderers. Compile
+  errors from other OpenGL drivers (NVIDIA's, macOS) are recognised on a best-effort basis;
+  please send a log if they show without a line number.
 
 ## Reporting a problem
 
