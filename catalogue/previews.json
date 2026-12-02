@@ -1,0 +1,184 @@
+{
+ "Anime4K_Deblur_DoG": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/Anime4K_Deblur_DoG.wall.mp4",
+   "sha256": "662fbf5a802593b9d247aa3e9a02c5f8919b05a2fc590b5d92eebf648b41af7d",
+   "size": 2119106
+  }
+ },
+ "Anime4K_Denoise_Bilateral_Mean": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/Anime4K_Denoise_Bilateral_Mean.wall.mp4",
+   "sha256": "25ff3f4357b454bc6e16868cfb951309d9fa7315d46f0f64117e5d09682c9085",
+   "size": 1836819
+  }
+ },
+ "Anime4K_Upscale_CNN_x2_M": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/Anime4K_Upscale_CNN_x2_M.wall.mp4",
+   "sha256": "edbe3be5fb3ae2cc9754d5895f6595e042e8b688ac342a47524cffa48f8bab99",
+   "size": 1750286
+  }
+ },
+ "ArtCNN_C4F16": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/ArtCNN_C4F16.wall.mp4",
+   "sha256": "f669668358ca7ca88d8956dcf36caab03d7cf7bdc5c1400105524981bab0b23b",
+   "size": 1778082
+  }
+ },
+ "CAS": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/CAS.wall.mp4",
+   "sha256": "984816bde120f4ba4638252f0a709892a09d24743a537d10c35636868c59d1b8",
+   "size": 2049586
+  }
+ },
+ "FSRCNNX_x2_16-0-4-1": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/FSRCNNX_x2_16-0-4-1.wall.mp4",
+   "sha256": "4e06c6a048afaa55970c804f475352e1b24b6afab0808f464655a96a50ea6af9",
+   "size": 1789193
+  }
+ },
+ "KrigBilateral": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/KrigBilateral.wall.mp4",
+   "sha256": "12f2026cb2e1c52e756f090b06b2662eb65d63ee36f983752dd071ecb15884f3",
+   "size": 1664645
+  }
+ },
+ "SSimDownscaler": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/SSimDownscaler.wall.mp4",
+   "sha256": "11af8565bf457fb561f449c159bc8a7489006601dc876bbd8bd374bccfa1fafd",
+   "size": 1910219
+  }
+ },
+ "SSimSuperRes": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/SSimSuperRes.wall.mp4",
+   "sha256": "0015f1d58340c6fe2a1aa64115051521de61390eb1c1e1ddae7b4113365c99d4",
+   "size": 1870022
+  }
+ },
+ "adaptive-sharpen": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/adaptive-sharpen.wall.mp4",
+   "sha256": "54b2ecc1609f1d41d1fa5c52ac4606e68ff2bb11f9acd5bd5d6810d5ad91d16f",
+   "size": 1993517
+  }
+ },
+ "bLift": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/bLift.wall.mp4",
+   "sha256": "eb88f021f1308dd9467d29e74004e175a600b6aa2bfa2896f0d363302ede722f",
+   "size": 1864501
+  }
+ },
+ "crt-guest-advanced-ntsc": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/crt-guest-advanced-ntsc.wall.mp4",
+   "sha256": "94906700481fdd2e9f68d392d26a498729e046232db7098b11a78218553e7e2a",
+   "size": 4018002
+  }
+ },
+ "crt-lottes": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/crt-lottes.wall.mp4",
+   "sha256": "7760565de69add26a0a5718b02d7a133409b1d700fc5a4a4446507987cf6b9cb",
+   "size": 4269934
+  }
+ },
+ "crt-royale-kurozumi": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/crt-royale-kurozumi.wall.mp4",
+   "sha256": "5811cbb3e52793957c27dde124ff5e238e77fbe54066b51f02af87cd4782ecac",
+   "size": 6311411
+  }
+ },
+ "deContrast": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/deContrast.wall.mp4",
+   "sha256": "c1b3c3481be45bdb8731799580f6798d2ac31c67c46c1037871e6e25ccbc9a10",
+   "size": 1848326
+  }
+ },
+ "gSmooth.hook": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/gSmooth.hook.wall.mp4",
+   "sha256": "c1aaf124d8b8830f6017773df32dee6302d92a2f57cb2ab52f12c7017ff730e2",
+   "size": 1658141
+  }
+ },
+ "gba": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/gba.wall.mp4",
+   "sha256": "60fa63e5ffae74d89bb650bf63284f1b678b6cd04cc27d27d7274bb4657e7b4c",
+   "size": 3524144
+  }
+ },
+ "grain": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/grain.wall.mp4",
+   "sha256": "7adaa82d0f6393d79c5880081626389e2e2fc9cbc73bfaff7019dca64c0c29d3",
+   "size": 1925492
+  }
+ },
+ "guided_s_fast": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/guided_s_fast.wall.mp4",
+   "sha256": "87d21683a09c1431bbf0985b902d3f24ffb67770c5606007631b0fb8dc6c512c",
+   "size": 1689227
+  }
+ },
+ "hdeband": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/hdeband.wall.mp4",
+   "sha256": "244d9f2a7c5cf7288dc00234ff80be49bcfc7bd3d883ea6363b80124654399ff",
+   "size": 1882916
+  }
+ },
+ "nlmeans_light": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/nlmeans_light.wall.mp4",
+   "sha256": "48223c5fae06335c1232a2a740e9ac754734821c0d115f0085fcb9990e31c6a0",
+   "size": 1857149
+  }
+ },
+ "nlmeans_light_sharpen_only": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/nlmeans_light_sharpen_only.wall.mp4",
+   "sha256": "3e8fe748c13d924cceca4f9aa0bca08c4f7b51d9df17ccd15ca8b93f08e6bcff",
+   "size": 2259186
+  }
+ },
+ "nnedi3-nns64-win8x6": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/nnedi3-nns64-win8x6.wall.mp4",
+   "sha256": "a9294d7b9a7e663c1dad6b6dc93af42fb1dca15a664acde2decc478327e4f0f8",
+   "size": 1683643
+  }
+ },
+ "ravu-lite-ar-r3": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/ravu-lite-ar-r3.wall.mp4",
+   "sha256": "c89528f14aeda843abc7566d71cc0f579bca4d2ce9951ebdc0084d8b96315cef",
+   "size": 1742940
+  }
+ },
+ "sCurve.hk": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/sCurve.hk.wall.mp4",
+   "sha256": "7ae612185a5b537e8a416b884880c66df756862b2c8a3ca1e1058bc521dbed52",
+   "size": 1917983
+  }
+ },
+ "vibrance-15": {
+  "wall": {
+   "url": "https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/vibrance-15.wall.mp4",
+   "sha256": "eb813a0a065186f02710b92873b63491e2e287e40f350b1f8d11c191e8eaeebc",
+   "size": 1833205
+  }
+ }
+}
