@@ -26,6 +26,7 @@ for vo in "$@"; do
     set -- --no-config "--vo=$vo" --ao=null --geometry=320x240 \
         --msg-level=all=error,vo=fatal,suite=info,hookdial=warn \
         --script=hookdial --script=tests/integration/suite.lua \
+        --script-opts=hookdial-shader_dir=tests/integration/shaders \
         "av://lavfi:color=c=0x808080:size=320x240:rate=30"
     if command -v timeout >/dev/null 2>&1; then
         timeout "$TIMEOUT" "$MPV" "$@"

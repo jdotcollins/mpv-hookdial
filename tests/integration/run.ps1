@@ -25,6 +25,7 @@ foreach ($v in $Vo) {
     $mpvArgs = @("--no-config", "--vo=$v", "--ao=null", "--geometry=320x240",
                  "--msg-level=all=error,vo=fatal,suite=info,hookdial=warn",
                  "--script=hookdial", "--script=tests/integration/suite.lua",
+                 "--script-opts=hookdial-shader_dir=tests/integration/shaders",
                  "av://lavfi:color=c=0x808080:size=320x240:rate=30")
     $p = Start-Process -FilePath $Mpv -ArgumentList $mpvArgs -WorkingDirectory $root `
                        -NoNewWindow -PassThru

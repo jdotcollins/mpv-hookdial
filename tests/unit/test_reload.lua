@@ -80,6 +80,30 @@ return function(t)
         t.ok(reload.hash("") ~= reload.hash("\0"))
     end)
 
+    t.test("list_shaders lists .glsl and .hook files one folder deep, sorted without case", function()
+        local r = new()
+        -- A new folder each run: Lua can't remove a folder on Windows, and tests/tmp is ignored.
+        local base = string.format("%s/shaders_%d_%d", dir, os.time(), math.random(1e6))
+        t.eq(r:list_shaders(base), {}, "a missing folder lists nothing")
+        t.eq(r:ensure_dir(base .. "/Anime4K"), true)
+        t.eq(r:ensure_dir(base .. "/.git"), true)
+        for _, name in ipairs({
+            "b.glsl",
+            "A.GLSL",
+            "c.hook",
+            "notes.txt",
+            "glsl",
+            ".hidden.glsl",
+            "Anime4K/Restore.glsl",
+            "Anime4K/readme.md",
+            ".git/x.glsl",
+        }) do
+            write(base .. "/" .. name, "x")
+        end
+        t.eq(r:list_shaders(base), { "A.GLSL", "Anime4K/Restore.glsl", "b.glsl", "c.hook" })
+        t.eq(r:list_shaders(base .. "/"), r:list_shaders(base), "a trailing slash is fine")
+    end)
+
     t.test("source_of and is_ours", function()
         local r = new()
         local p = r:copy("~~/shaders/k.glsl", "x")

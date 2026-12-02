@@ -270,14 +270,14 @@ return function(t)
         for _ in pairs(mp.bound) do
             names = names + 1
         end
-        t.eq(names, 20)
+        t.eq(names, 23)
         adapter:close()
         t.eq(adapter:is_open(), false)
         local unbound = 0
         for _ in pairs(mp.unbound) do
             unbound = unbound + 1
         end
-        t.eq(unbound, 20)
+        t.eq(unbound, 23)
         local left = 0
         for _ in pairs(mp.bound) do
             left = left + 1
@@ -317,6 +317,9 @@ return function(t)
         mp.bound["hookdial-preset-load"].fn()
         mp.bound["hookdial-preset-delete"].fn()
         mp.bound["hookdial-toggle-watch"].fn()
+        mp.bound["hookdial-change-shader"].fn()
+        mp.bound["hookdial-add-shader"].fn()
+        mp.bound["hookdial-remove-shader"].fn()
         mp.bound["hookdial-close"].fn()
         t.eq(actions, {
             { type = "move", delta = -1 },
@@ -338,6 +341,9 @@ return function(t)
             { type = "preset_load" },
             { type = "preset_delete" },
             { type = "toggle_watch" },
+            { type = "change_shader" },
+            { type = "add_shader" },
+            { type = "remove_shader" },
             { type = "close" },
         })
     end)
@@ -379,7 +385,7 @@ return function(t)
         for _ in pairs(mp.bound) do
             names = names + 1
         end
-        t.eq(names, 20, "bindings are not duplicated")
+        t.eq(names, 23, "bindings are not duplicated")
         adapter:close()
         local left = 0
         for _ in pairs(mp.bound) do
