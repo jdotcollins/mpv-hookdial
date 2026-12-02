@@ -33,6 +33,15 @@ jobs:
             echo "=== $c"
             xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config --gpu-sw=yes $c --ao=null --frames=10 -v               "av://lavfi:testsrc2=s=320x240" 2>&1 | grep -iE "error|fail|suitable|software|Using|GPU 0|frame" | head -n 25
           done
+      - name: Raw Mesa OpenGL compile error (for errors.lua)
+        continue-on-error: true
+        run: |
+          sed 's/return vec4/retrun  vec4/' tests/integration/shaders/gain_define.glsl > /tmp/broken.glsl
+          grep -n retrun /tmp/broken.glsl
+          xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config --gpu-sw=yes --vo=gpu --gpu-api=opengl --ao=null             --frames=5 --glsl-shaders=/tmp/broken.glsl --log-file=/tmp/gl.log "av://lavfi:color=c=gray:s=320x240" || true
+          grep -n -i "error" /tmp/gl.log | head -n 20
+          n=$(grep -n -i "error" /tmp/gl.log | head -n 1 | cut -d: -f1)
+          [ -n "$n" ] && sed -n "$((n-5)),$((n+60))p" /tmp/gl.log
       - name: Integration suite, vo=gpu-next (Vulkan, lavapipe)
         continue-on-error: true
         run: |
