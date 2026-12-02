@@ -29,19 +29,19 @@ jobs:
       - name: Diagnose the video output
         continue-on-error: true
         run: |
-          for c in "--vo=gpu-next --gpu-api=vulkan" "--vo=gpu-next --gpu-context=x11vk" "--vo=gpu --gpu-api=opengl" "--vo=gpu-next --gpu-api=opengl" "--vo=gpu --gpu-context=x11egl"; do
+          for c in "--vo=gpu-next --gpu-api=vulkan" "--vo=gpu --gpu-api=opengl"; do
             echo "=== $c"
-            xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config $c --ao=null --frames=10 -v               "av://lavfi:testsrc2=s=320x240" 2>&1 | grep -iE "vo/|vulkan|libplacebo|egl|glx|error|fail|context" | head -n 40
+            xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config --gpu-sw=yes $c --ao=null --frames=10 -v               "av://lavfi:testsrc2=s=320x240" 2>&1 | grep -iE "error|fail|suitable|software|Using|GPU 0|frame" | head -n 25
           done
       - name: Integration suite, vo=gpu-next (Vulkan, lavapipe)
         continue-on-error: true
         run: |
-          printf '#!/bin/sh\nexec mpv --gpu-api=vulkan "$@"\n' > /usr/local/bin/mpv-vk && chmod +x /usr/local/bin/mpv-vk
+          printf '#!/bin/sh\nexec mpv --gpu-sw=yes --gpu-api=vulkan "$@"\n' > /usr/local/bin/mpv-vk && chmod +x /usr/local/bin/mpv-vk
           MPV=mpv-vk TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu-next
       - name: Integration suite, vo=gpu (OpenGL, llvmpipe)
         continue-on-error: true
         run: |
-          printf '#!/bin/sh\nexec mpv --gpu-api=opengl "$@"\n' > /usr/local/bin/mpv-gl && chmod +x /usr/local/bin/mpv-gl
+          printf '#!/bin/sh\nexec mpv --gpu-sw=yes --gpu-api=opengl "$@"\n' > /usr/local/bin/mpv-gl && chmod +x /usr/local/bin/mpv-gl
           MPV=mpv-gl TIMEOUT=300 xvfb-run -a -s "-screen 0 1280x720x24" tests/integration/run.sh gpu
       - name: Fetch two shader packs (pinned, as in the local corpus)
         run: |
@@ -55,7 +55,7 @@ jobs:
           for g in "160x120 color=c=0x808080:s=160x120:d=3600" "640x480 color=c=0x808080:s=160x120:d=3600,format=yuv420p"; do
             set -- $g
             echo "== window $1"
-            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config --vo=gpu-next --gpu-api=vulkan \
+            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" mpv --no-config --gpu-sw=yes --vo=gpu-next --gpu-api=vulkan \
               --hidpi-window-scale=no --geometry=$1 --keep-open=yes --osd-level=0 --msg-level=all=warn,census=info \
               --script=tests/tools/census.lua --script-opts=census-dir=$PWD/tests/tmp/corpus,census-out=tests/tmp \
               "av://lavfi:$2" 2>&1 | grep -v "translating" | tail -n 25
