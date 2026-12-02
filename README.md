@@ -3,7 +3,7 @@
 An mpv script that turns the tunable values in your shaders into on-screen sliders, and
 reloads a shader the moment you save it.
 
-**Status: v0.1.** Tested on Windows with mpv 0.42; Linux and macOS should work but are
+**Status: v0.1.2.** Tested on Windows with mpv 0.42; Linux and macOS should work but are
 untested. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
 
 **Install:** download `hookdial-<version>.zip` from
@@ -13,13 +13,16 @@ untested. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welco
 **[Manual](docs/manual.md)**: install, the menu and its keys, hot reload, presets, options.
 **[API](docs/api.md)**: control hookdial from other scripts, input.conf or JSON IPC.
 
-## What v0.1 does
+## What it does
 
 - Sliders for every `//!PARAM` in your active shaders (`glsl-shaders`), applied live through
   `glsl-shader-opts`, on both `vo=gpu-next` and `vo=gpu`.
 - Sliders for numeric `#define` lines in shaders that have no `//!PARAM` (adaptive-sharpen,
   noise_static and similar). Your shader files are never modified; hookdial loads a tuned
   copy.
+- A shader picker in the menu: swap, add or remove shaders from your shaders folder
+  without input.conf bindings, or bind `script-binding hookdial/pick` to switch without
+  the menu.
 - Hot reload: edit a shader in your editor, save, see the result.
 - Per-shader presets, and compile errors shown on screen with the line in your file.
 - An API for other scripts: read every shader's values, and set, step, reset or load
