@@ -10,6 +10,33 @@ It is published as a release file on its own tag series, `catalogue-YYYY.MM.DD`,
 hookdial's script releases. Tessera Wall bundles it for its "Get more shaders" dialog; anything
 else that reads JSON can use it too.
 
+## Previews
+
+Each picture shows the same part of a frame without the shader (left) and with it (right), enlarged as in
+a 1280x720 window; upscalers start from 240p. Click it to download the entry's 6 s preview clip: a 3x3
+video wall with the shader on every tile, whose centre tile grows at 3 s. Under each: category · GPU cost
+class.
+
+<!-- gallery:start -->
+<table>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/Anime4K_Upscale_CNN_x2_M.wall.mp4"><img src="previews/Anime4K_Upscale_CNN_x2_M.jpg" width="400" alt="Anime4K_Upscale_CNN_x2_M"></a><br><b>Anime4K_Upscale_CNN_x2_M</b><br>upscale · light</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/FSRCNNX_x2_16-0-4-1.wall.mp4"><img src="previews/FSRCNNX_x2_16-0-4-1.jpg" width="400" alt="FSRCNNX_x2_16-0-4-1"></a><br><b>FSRCNNX_x2_16-0-4-1</b><br>upscale · medium</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/nnedi3-nns64-win8x6.wall.mp4"><img src="previews/nnedi3-nns64-win8x6.jpg" width="400" alt="nnedi3-nns64-win8x6"></a><br><b>nnedi3-nns64-win8x6</b><br>upscale · medium</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/ravu-lite-ar-r3.wall.mp4"><img src="previews/ravu-lite-ar-r3.jpg" width="400" alt="ravu-lite-ar-r3"></a><br><b>ravu-lite-ar-r3</b><br>upscale · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/ArtCNN_C4F16.wall.mp4"><img src="previews/ArtCNN_C4F16.jpg" width="400" alt="ArtCNN_C4F16"></a><br><b>ArtCNN_C4F16</b><br>upscale · medium</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/SSimSuperRes.wall.mp4"><img src="previews/SSimSuperRes.jpg" width="400" alt="SSimSuperRes"></a><br><b>SSimSuperRes</b><br>upscale · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/KrigBilateral.wall.mp4"><img src="previews/KrigBilateral.jpg" width="400" alt="KrigBilateral"></a><br><b>KrigBilateral</b><br>upscale · medium</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/adaptive-sharpen.wall.mp4"><img src="previews/adaptive-sharpen.jpg" width="400" alt="adaptive-sharpen"></a><br><b>adaptive-sharpen</b><br>sharpen · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/CAS.wall.mp4"><img src="previews/CAS.jpg" width="400" alt="CAS"></a><br><b>CAS</b><br>sharpen · light</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/Anime4K_Deblur_DoG.wall.mp4"><img src="previews/Anime4K_Deblur_DoG.jpg" width="400" alt="Anime4K_Deblur_DoG"></a><br><b>Anime4K_Deblur_DoG</b><br>sharpen · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/nlmeans_light_sharpen_only.wall.mp4"><img src="previews/nlmeans_light_sharpen_only.jpg" width="400" alt="nlmeans_light_sharpen_only"></a><br><b>nlmeans_light_sharpen_only</b><br>sharpen · medium</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/nlmeans_light.wall.mp4"><img src="previews/nlmeans_light.jpg" width="400" alt="nlmeans_light"></a><br><b>nlmeans_light</b><br>denoise · medium</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/Anime4K_Denoise_Bilateral_Mean.wall.mp4"><img src="previews/Anime4K_Denoise_Bilateral_Mean.jpg" width="400" alt="Anime4K_Denoise_Bilateral_Mean"></a><br><b>Anime4K_Denoise_Bilateral_Mean</b><br>denoise · medium</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/guided_s_fast.wall.mp4"><img src="previews/guided_s_fast.jpg" width="400" alt="guided_s_fast"></a><br><b>guided_s_fast</b><br>denoise · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/hdeband.wall.mp4"><img src="previews/hdeband.jpg" width="400" alt="hdeband"></a><br><b>hdeband</b><br>deband · medium</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/crt-lottes.wall.mp4"><img src="previews/crt-lottes.jpg" width="400" alt="crt-lottes"></a><br><b>crt-lottes</b><br>crt · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/crt-guest-advanced-ntsc.wall.mp4"><img src="previews/crt-guest-advanced-ntsc.jpg" width="400" alt="crt-guest-advanced-ntsc"></a><br><b>crt-guest-advanced-ntsc</b><br>crt · light</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/crt-royale-kurozumi.wall.mp4"><img src="previews/crt-royale-kurozumi.jpg" width="400" alt="crt-royale-kurozumi"></a><br><b>crt-royale-kurozumi</b><br>crt · medium</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/gba.wall.mp4"><img src="previews/gba.jpg" width="400" alt="gba"></a><br><b>gba</b><br>retro · light</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/vibrance-15.wall.mp4"><img src="previews/vibrance-15.jpg" width="400" alt="vibrance-15"></a><br><b>vibrance-15</b><br>colour · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/sCurve.hk.wall.mp4"><img src="previews/sCurve.hk.jpg" width="400" alt="sCurve.hk"></a><br><b>sCurve.hk</b><br>colour · light</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/bLift.wall.mp4"><img src="previews/bLift.jpg" width="400" alt="bLift"></a><br><b>bLift</b><br>colour · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/deContrast.wall.mp4"><img src="previews/deContrast.jpg" width="400" alt="deContrast"></a><br><b>deContrast</b><br>colour · light</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/grain.wall.mp4"><img src="previews/grain.jpg" width="400" alt="grain"></a><br><b>grain</b><br>effect · light</td></tr>
+<tr><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/gSmooth.hook.wall.mp4"><img src="previews/gSmooth.hook.jpg" width="400" alt="gSmooth.hook"></a><br><b>gSmooth.hook</b><br>effect · light</td><td align="center"><a href="https://github.com/jdotcollins/mpv-hookdial/releases/download/catalogue-2026.12.02.1/SSimDownscaler.wall.mp4"><img src="previews/SSimDownscaler.jpg" width="400" alt="SSimDownscaler"></a><br><b>SSimDownscaler</b><br>other · light</td></tr>
+</table>
+<!-- gallery:end -->
+
+## The pipeline
+
 This folder is the whole pipeline: the inputs, the tools that turn measurements into data, and
 their tests. The tools are Python 3.11+ with the standard library only.
 
@@ -74,6 +101,8 @@ From the repository root, with mpv and a GPU (the measurements are local, never 
    `previews.json`; build again with `--previews catalogue/previews.json`. A wall clip is a 3x3 wall of
    the footage with the shader on every tile; from 3 s the centre tile grows, showing the original on the
    left and the shader on the right for subtle shaders (upscale, sharpen, denoise, deband, other).
+   Then `thumbs`, `showcase` and `gallery` refresh `previews/` and the table above (commands at the top of
+   `tools/previews.py`; `showcase` needs a font file for the labels, e.g. DejaVu Sans Bold).
 8. **Release**: tag `catalogue-<YYYY.MM.DD>` and attach `shader-catalogue.json` and the preview clips.
 
 ## Footage credits
@@ -94,6 +123,7 @@ applied, tiled).
 ```sh
 python catalogue/tests/test_catalogue.py
 python catalogue/tests/test_shader_costs.py
+python catalogue/tests/test_previews.py
 ```
 
 They need neither mpv nor the network, and run in CI.

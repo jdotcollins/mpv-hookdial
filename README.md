@@ -69,7 +69,9 @@ comment at the top of `tests/tools/cost.lua`.
 
 [`catalogue/`](catalogue/README.md) is the shader catalogue: a curated list of third-party shaders with their
 licence, renderer support, slider count and GPU cost, built from the census and cost tools above. Its README has
-the whole pipeline.
+a preview of every shader and the whole pipeline.
+
+[![A second of each catalogue shader's preview, one after another](catalogue/previews/showcase.webp)](catalogue/README.md#previews)
 
 Contributions arrive as pull requests against `main`. Read section 8 of the spec first.
 

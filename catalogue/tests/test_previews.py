@@ -102,6 +102,96 @@ def test_wall_finds_relative_footage_from_its_working_folder():
         os.chdir(cwd)
 
 
+def _doc():
+    wall = {"url": "https://github.com/o/r/releases/download/t/{}.wall.mp4", "sha256": "0" * 64, "size": 1}
+    return {"shaders": [
+        {"name": "CAS", "category": "sharpen", "cost": {"class": "light"},
+         "previews": {"wall": dict(wall, url=wall["url"].format("CAS"))}},
+        {"name": "no-clip", "category": "colour", "cost": None},
+        {"name": "a<b", "category": "colour", "cost": None,
+         "previews": {"wall": dict(wall, url=wall["url"].format("a<b"))}},
+    ]}
+
+
+def test_gallery_links_each_thumbnail_to_its_clip():
+    g = P.gallery_html(_doc())
+    assert g.startswith("<table>") and g.count("<td") == 2 and "no-clip" not in g
+    assert '<a href="https://github.com/o/r/releases/download/t/CAS.wall.mp4"><img src="previews/CAS.jpg"' in g
+    assert "sharpen · light" in g and "colour · not measured" in g
+    assert "<b>a&lt;b</b>" in g and 'src="previews/a%3Cb.jpg"' in g
+
+
+def test_gallery_rows_hold_two():
+    doc = {"shaders": [dict(_doc()["shaders"][0], name=f"s{i}") for i in range(7)]}
+    assert P.gallery_html(doc).count("<tr>") == 4
+
+
+def test_replace_gallery():
+    text = f"intro\n{P.GALLERY_START}\nold table\n{P.GALLERY_END}\nrest\n"
+    new = P.replace_gallery(text, "<table>new</table>")
+    assert new == f"intro\n{P.GALLERY_START}\n<table>new</table>\n{P.GALLERY_END}\nrest\n"
+    assert P.replace_gallery(new, "<table>new</table>") == new
+    try:
+        P.replace_gallery("no markers", "x")
+        raise AssertionError("expected ValueError")
+    except ValueError as e:
+        assert "gallery:start" in str(e)
+
+
+def test_grown_tile_is_split_for_every_look_on_footage():
+    for cat in ("upscale", "sharpen", "colour", "effect"):
+        g = P.grown_graph(cat, 4.5, 0.5, "scale=480:-2")
+        assert g.startswith("[0:v]format=yuv420p,setsar=1,fps=24,trim=start=4.5:duration=0.5,setpts=PTS-STARTPTS,split")
+        assert "hstack=inputs=2" in g and g.count("custom_shader_path=shader.glsl") == 1 and g.endswith("[g]scale=480:-2[out]")
+    g = P.grown_graph("crt", 4.0, 1.2, "scale=640:-2")
+    assert "hstack" not in g and "w=1280:h=720" in g and g.endswith("scale=640:-2[out]")
+    assert P.grown_source("crt", "unused") == ["-f", "lavfi", "-i", P.life(5)]
+
+
+def test_thumbnail_region_is_shown_before_and_after():
+    for cat in ("crt", "sharpen"):
+        g = P.grown_graph(cat, 4.5, 0.5, "scale=640:-2", "320:360:560:90")
+        assert "crop=320:360:560:90[left]" in g and "crop=320:360:560:90[right]" in g
+        assert "drawbox=x=319:y=0:w=3:h=360" in g and g.count("custom_shader_path=shader.glsl") == 1
+
+
+def test_thumbs_and_showcase_render_the_checked_shader():
+    seen = []
+    real_run = P.run
+    P.run = lambda args: (seen.append(args), os.path.exists("shader.glsl") or seen.append("no shader"))
+    cwd = os.getcwd()
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "corpus", "pack"))
+            with open(os.path.join(d, "corpus", "pack", "CAS.glsl"), "wb") as f:
+                f.write(b"shader")
+            os.makedirs(os.path.join(d, "footage"))
+            for n in range(1, 10):
+                open(os.path.join(d, "footage", f"clip{n}-bbb-480p.mp4"), "w").close()
+            doc = _doc()
+            doc["shaders"] = [doc["shaders"][0], doc["shaders"][1]]          # CAS, and one with no preview
+            doc["shaders"][0].update(id="pack/CAS.glsl", download={"sha256": hashlib.sha256(b"shader").hexdigest()})
+            os.chdir(d)
+            assert P.thumbs(doc, "corpus", "footage", "thumbs") == 1
+            assert "no shader" not in seen
+            assert seen[-1][seen[-1].index("-i") + 1].endswith("clip5-bbb-480p.mp4")
+            assert os.path.isabs(seen[-1][-1]) and seen[-1][-1].endswith("CAS.jpg")
+            open("f.ttf", "w").close()
+            assert P.showcase(doc, "corpus", "footage", "f.ttf", "show.webp") == 1
+            assert any("textfile=label0.txt:fontfile=font.ttf" in a for a in seen[-2])
+            assert "libwebp_anim" in seen[-1] and os.path.isabs(seen[-1][-1])
+            doc["shaders"][0]["download"]["sha256"] = "0" * 64
+            try:
+                P.thumbs(doc, "corpus", "footage", "thumbs")
+                raise AssertionError("expected ValueError for a changed corpus file")
+            except ValueError as e:
+                assert "differs" in str(e)
+            os.chdir(cwd)
+    finally:
+        P.run = real_run
+        os.chdir(cwd)
+
+
 def test_runs_as_a_program():
     r = subprocess.run([sys.executable, os.path.join(TOOLS, "previews.py"), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "manifest" in r.stdout
