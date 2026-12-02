@@ -18,7 +18,8 @@
 --     mpv compiles a shader while rendering the next frame, which can take many seconds for
 --     large ones, so the passes are read only once a frame has been rendered after `settle`
 --     (vo-passes changed between two looks); a shader that blocks rendering for `max_wait`
---     seconds gets "noframe";
+--     seconds gets "noframe". The baseline is taken once, at the start: don't resize the
+--     window during a run, or mpv's own passes change and "notrun" is under-reported;
 --   * every compile error mpv logs must map back to the shader (errors.lua).
 -- Prints one line per mismatch and a summary, and writes census-<vo>.tsv to census-out
 -- (default: the current folder). Exits 0 when nothing disagreed, 1 otherwise.
@@ -306,6 +307,7 @@ step = function()
                 sliders,
                 tostring(predicted),
                 (loads and errs > 0) and "runtime-error"
+                    or not loads and "false"
                     or not rendered and "noframe"
                     or (loads and not ran) and "notrun"
                     or tostring(loads),

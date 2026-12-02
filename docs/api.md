@@ -45,10 +45,10 @@ A `shaders` entry (example values):
   why.
 - `values` lists every `//!PARAM` and `#define`, even where the menu hides `#define`
   sliders (see the `defines` option).
-- `type` is the param's type (`"float"`, `"int"`, `"uint"` or `"define"`), and for a
-  `#define` `"int"` or `"float"`: `"int"` when every `#define` of that name is written as a
-  whole number (`4`, not `4.0`), so its slider moves in whole steps and hookdial writes it
-  back without a decimal point.
+- `type`: for a `//!PARAM`, its declared type (`"float"`, `"int"`, `"uint"` or `"define"`).
+  For a `#define`, `"int"` when every `#define` of that name is written as a whole number
+  (`4`, not `4.0`), else `"float"`; an `"int"` value moves in whole steps and hookdial
+  writes it back without a decimal point.
 - ENUM values are names, and an ENUM has no `min` or `max`. Other numbers are JSON numbers;
   `min`, `max` and `desc` are absent when the shader doesn't give them.
 
