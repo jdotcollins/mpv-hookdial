@@ -1,0 +1,35 @@
+name: Suggest a shader for the catalogue
+description: An mpv shader you'd like in the shader catalogue (hookdial's picker and Tessera Wall's Get more shaders).
+labels: [catalogue]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The catalogue lists 26 curated shaders, each pinned to an upstream commit, with its licence, GPU cost and a
+        preview. New entries are kept for after the current feedback period; every suggestion is read and counts
+        when deciding whether the catalogue grows. A shader is only listed if its licence allows it.
+  - type: input
+    id: link
+    attributes:
+      label: Link to the shader
+      description: Its repository, gist or file.
+      placeholder: "https://github.com/someone/shaders/blob/main/nice.glsl"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What it does, and what you use it for
+      description: For example "makes old anime cleaner on a big TV". It helps write the description.
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence, if you know it
+      placeholder: "MIT / GPL-3.0 / not stated"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Settings you like, which renderer (gpu-next or gpu) it needs, how heavy it is on your graphics card.
