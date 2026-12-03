@@ -1,0 +1,31 @@
+name: Licence or attribution problem
+description: A catalogue entry, preview clip or notice that gets a licence or credit wrong.
+labels: [licence]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The catalogue links each shader at its upstream commit with the licence and authors found there; preview
+        clips use the Blender Foundation's CC BY films and generated patterns. If something is wrong, or you are
+        an author who wants an entry changed or removed, say so here and it is dealt with before anything else.
+  - type: input
+    id: what
+    attributes:
+      label: Which shader, clip or file
+      placeholder: "CAS in catalogue 2026.12.02.2 / the CAS preview clip / THIRD-PARTY-NOTICES"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong
+      description: The licence, the authors, a missing notice, or a request to remove an entry. Links help.
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: You are
+      options:
+        - The author or a copyright holder
+        - Someone else who noticed it
