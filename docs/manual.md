@@ -82,7 +82,10 @@ either way.
 `%APPDATA%\mpv\shaders` on Windows, or the `shader_dir` option) and one level of subfolders,
 so packs like Anime4K that keep their files in a folder show up too. Type to filter, pick one
 with Enter, and it replaces the selected row's shader in its place in the chain; Esc
-cancels. Shaders already loaded are marked "(loaded)". **a** adds the one you pick after the
+cancels. Shaders already loaded are marked "(loaded)". A shader hookdial knows from its catalogue
+shows its GPU cost (light, medium or heavy, measured on one graphics card, so compare shaders with each other
+rather than take it as a promise) and, for curated ones, a one-line description; typing filters on those words
+too. It is recognised by its contents, so a renamed copy is still known and an edited one is not. **a** adds the one you pick after the
 others, and **x** removes the selected row's shader. The menu comes back on the new shader.
 
 To switch without the menu, bind the picker to a key in input.conf:
@@ -153,6 +156,7 @@ recompile_delay=0.15
 defines=auto
 copy_dir=
 shader_dir=~~/shaders
+picker_info=yes
 font_size=22
 max_rows=18
 ```
@@ -165,6 +169,7 @@ max_rows=18
 | `defines` | `auto` | `#define` sliders: `auto` (only for shaders without `//!PARAM`), `always`, `never` |
 | `copy_dir` | (empty) | an existing folder for shader copies; empty = the system temp folder |
 | `shader_dir` | `~~/shaders` | the folder the shader picker lists (with its direct subfolders) |
+| `picker_info` | `yes` | show the GPU cost and description of shaders hookdial knows in the picker |
 | `font_size` | `22` | menu text size at 720p; it scales with the window |
 | `max_rows` | `18` | rows shown before the list scrolls |
 

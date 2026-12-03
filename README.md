@@ -22,7 +22,7 @@ mpv on Mesa's software renderers); macOS should work but is untested. [Issues](h
   copy.
 - A shader picker in the menu: swap, add or remove shaders from your shaders folder
   without input.conf bindings, or bind `script-binding hookdial/pick` to switch without
-  the menu.
+  the menu. Shaders from hookdial's catalogue show their GPU cost and a short description.
 - Hot reload: edit a shader in your editor, save, see the result.
 - Per-shader presets, and compile errors shown on screen with the line in your file.
 - An API for other scripts: read every shader's values, and set, step, reset or load

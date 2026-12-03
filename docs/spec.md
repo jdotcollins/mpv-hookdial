@@ -597,6 +597,7 @@ Options (`script-opts/hookdial.conf`):
 | `defines` | `auto` | `auto`, `always` or `never` show #define sliders |
 | `copy_dir` | (empty) | existing folder for shader copies; empty = system temp |
 | `shader_dir` | `~~/shaders` | folder the picker lists (and its direct subfolders) |
+| `picker_info` | `yes` | show cost class and description of known shaders in the picker (section 5.10) |
 | `font_size` | `22` | overlay font size at 720p |
 | `max_rows` | `18` | rows visible before scrolling |
 
@@ -661,6 +662,23 @@ and `delete_preset` with the menu.
   deletes the property.
 - `user-data/hookdial/watching` is set on every watch change; `last_error` on every error
   event that is not `expected`.
+
+### 5.10 info (pure)
+
+What the shader picker shows next to a file it knows. Data: `hookdial/shader-info.json`, written by
+`catalogue/tools/shader_info.py` from `catalogue/shader-costs.json` and `catalogue/shader-catalogue.json`:
+`{schema = 1, catalogue, measured, hash, shaders = {[key] = {cost?, desc?}}}`. The key is `reload.hash` of
+the file's text with CRLF as LF (the Python tool ports the hash; both test suites assert the same values).
+
+```
+info.load(text, parse_json) -> shaders table | nil        -- nil unless schema 1
+info.key(text, hash)        -> key                         -- hash of the text with CRLF as LF
+info.suffix(entry)          -> "  ·  light  ·  description" | ""   -- description cut to DESC_CHARS (60)
+info.MAX_BYTES                                             -- larger files are not read (16 MiB)
+```
+
+main reads `shader-info.json` from `mp.get_script_directory()` on the first picker open (missing or bad: no
+suffixes), and hashes each listed file once per size and modification time while mpv runs.
 
 ## 6. Files hookdial writes
 
