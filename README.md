@@ -3,7 +3,7 @@
 An mpv script that turns the tunable values in your shaders into on-screen sliders, and
 reloads a shader the moment you save it.
 
-**Status: v0.1.3.** Tested on Windows with mpv 0.42 and a GPU, and on Linux in CI (current
+**Status: v0.1.4.** Tested on Windows with mpv 0.42 and a GPU, and on Linux in CI (current
 mpv on Mesa's software renderers); macOS should work but is untested. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
 
 **Install:** download `hookdial-<version>.zip` from
