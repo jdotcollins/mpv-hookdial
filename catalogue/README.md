@@ -49,6 +49,7 @@ their tests. The tools are Python 3.11+ with the standard library only.
 | `census.tsv` | Whether mpv loaded and ran each file, per renderer (`gpu-next`, `gpu`) and size (`1x`, `up`) | `tests/tools/census.lua`, four runs |
 | `sliders.tsv` | How many sliders hookdial shows for each file | the census (`sliders` column) |
 | `shader-costs.json` | GPU time per frame of each file, two scenarios, with a light / medium / heavy class | `tests/tools/cost.ps1`, then `tools/shader_costs.py` |
+| `../hookdial/shader-info.json` | What hookdial's shader picker shows: cost class and description, keyed by hookdial's own hash of each file's LF text | `tools/shader_info.py` |
 | `curation.json` | Which files go in the catalogue, with a one-line description, a category and, optionally, the value its tuning preview moves | by hand (plan step 2.3) |
 | `footage.json` | The open-film clips the previews use: source files, cut points, credits | by hand |
 | `previews.json` | Each preview clip's URL, sha256 and size, merged into the catalogue | `tools/previews.py manifest` |
@@ -107,7 +108,8 @@ From the repository root, with mpv and a GPU (the measurements are local, never 
    "to"}` gets a clip of hookdial's menu moving that value. `tools/tuning.py plan` checks every `tuning`
    against hookdial without a window; `capture` opens an mpv window and drives the menu (commands at the top
    of `tools/tuning.py`). Pass both folders to `manifest` (`--previews <walls> --previews <tuning>`).
-8. **Release**: tag `catalogue-<YYYY.MM.DD>` and attach `shader-catalogue.json` and the preview clips.
+8. **Picker data**: `python catalogue/tools/shader_info.py --costs catalogue/shader-costs.json --catalogue catalogue/shader-catalogue.json --corpus tests/tmp/corpus --out hookdial/shader-info.json` (it refuses a corpus file that is not the measured one); it ships in the script's next release.
+9. **Release**: tag `catalogue-<YYYY.MM.DD>` and attach `shader-catalogue.json` and the preview clips.
 
 ## Footage credits
 
@@ -127,6 +129,7 @@ applied, tiled).
 ```sh
 python catalogue/tests/test_catalogue.py
 python catalogue/tests/test_shader_costs.py
+python catalogue/tests/test_shader_info.py
 python catalogue/tests/test_previews.py
 python catalogue/tests/test_tuning.py
 ```
