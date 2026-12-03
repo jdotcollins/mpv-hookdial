@@ -48,19 +48,6 @@ jobs:
       - name: Unit tests
         run: MPV=mpv tests/run.sh
 
-  integration-macos:
-    # Experiment: the GPU integration suite on a hosted macOS runner (no physical GPU; Metal through the
-    # virtual machine, if it is offered). Kept only if it gives a real result.
-    name: integration (macOS, experimental)
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install mpv
-        run: brew install mpv
-      - name: Integration suite, vo=gpu-next and vo=gpu
-        run: MPV=mpv TIMEOUT=300 tests/integration/run.sh gpu-next gpu
-
   integration-linux:
     # The GPU integration suite on Mesa's software renderers: Vulkan (lavapipe) for vo=gpu-next,
     # OpenGL (llvmpipe) for vo=gpu, under Xvfb. Arch for a current mpv (Ubuntu 24.04 has 0.37;
