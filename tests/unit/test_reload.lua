@@ -220,6 +220,26 @@ return function(t)
         os.remove(src)
     end)
 
+    t.test("poll never reports an empty file (an editor mid-save)", function()
+        local r = new()
+        local src = dir .. "/emptied.glsl"
+        write(src, "v1")
+        local calls = {}
+        r:watch({ { source = src, text = "v1" } }, function(i, text)
+            calls[#calls + 1] = { i, text }
+        end)
+        write(src, "") -- truncated, and still empty a poll later
+        r:poll()
+        r:poll()
+        t.eq(calls, {}, "an empty file is not loaded")
+        write(src, "v2 now")
+        r:poll()
+        r:poll()
+        t.eq(calls, { { 1, "v2 now" } }, "the write that follows is")
+        r:unwatch()
+        os.remove(src)
+    end)
+
     t.test("on_change may unwatch during a poll", function()
         local r = new()
         local a, b = dir .. "/wa.glsl", dir .. "/wb.glsl"

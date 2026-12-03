@@ -603,6 +603,18 @@ local function enter_value()
     })
 end
 
+-- Where the shader read from source is in the list now. A preset console remembers the shader's
+-- source, not its index: a rebuild while the console is open (watch on, or glsl-shaders changed
+-- elsewhere) can remove it or move it. Returns its index, or nil and a message for the user.
+local function shader_now(source, name)
+    for j, sh in ipairs(state.shaders or {}) do
+        if sh.source == source then
+            return j
+        end
+    end
+    return nil, name .. " is no longer loaded"
+end
+
 -- Preset actions on shader i, shared by the menu and the script messages. Each returns
 -- ok and a message for the user (nil when there is nothing to say).
 local function save_preset(i, preset)
@@ -649,14 +661,17 @@ local function preset_save()
     if not row or not row.shader then
         return
     end
-    local i = row.shader
-    local name = opts.shader_name(state.shaders[i].path)
+    local source = state.shaders[row.shader].source
+    local name = opts.shader_name(state.shaders[row.shader].path)
     close_menu()
     state.console = true
     input.get({
         prompt = "Save preset for " .. name .. ": ",
         submit = function(text)
-            local _, msg = save_preset(i, text)
+            local now, msg = shader_now(source, name)
+            if now then
+                msg = select(2, save_preset(now, text))
+            end
             mp.osd_message("hookdial: " .. msg)
             input.terminate()
         end,
@@ -669,8 +684,8 @@ local function preset_load()
     if not row or not row.shader then
         return
     end
-    local i = row.shader
-    local name = opts.shader_name(state.shaders[i].path)
+    local source = state.shaders[row.shader].source
+    local name = opts.shader_name(state.shaders[row.shader].path)
     local names = presets.names(load_store(), name)
     if #names == 0 then
         mp.osd_message("hookdial: no presets for " .. name)
@@ -682,7 +697,10 @@ local function preset_load()
         prompt = "Load preset for " .. name .. ":",
         items = names,
         submit = function(index)
-            local _, msg = load_preset(i, names[index])
+            local now, msg = shader_now(source, name)
+            if now then
+                msg = select(2, load_preset(now, names[index]))
+            end
             if msg then
                 mp.osd_message("hookdial: " .. msg)
             end
@@ -696,8 +714,8 @@ local function preset_delete()
     if not row or not row.shader then
         return
     end
-    local i = row.shader
-    local name = opts.shader_name(state.shaders[i].path)
+    local source = state.shaders[row.shader].source
+    local name = opts.shader_name(state.shaders[row.shader].path)
     local names = presets.names(load_store(), name)
     if #names == 0 then
         mp.osd_message("hookdial: no presets for " .. name)
@@ -709,7 +727,10 @@ local function preset_delete()
         prompt = "Delete preset for " .. name .. ":",
         items = names,
         submit = function(index)
-            local _, msg = delete_preset(i, names[index])
+            local now, msg = shader_now(source, name)
+            if now then
+                msg = select(2, delete_preset(now, names[index]))
+            end
             mp.osd_message("hookdial: " .. msg)
         end,
         closed = reopen,
