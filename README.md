@@ -75,6 +75,10 @@ a preview of every shader and the whole pipeline.
 
 Contributions arrive as pull requests against `main`. Read section 8 of the spec first.
 
+## How it's made
+
+Written with an AI coding assistant (Claude, in Claude Code). I review and test every change, make the decisions and answer for the result.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
