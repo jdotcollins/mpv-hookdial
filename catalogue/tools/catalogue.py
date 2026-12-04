@@ -116,7 +116,10 @@ def build(inputs, corpus, costs_path, version, out, previews_path=None):
         raise BuildError(f"version {version!r} must look like 2026.12.02 or 2026.12.02.1")
 
     sources = {}
-    for src in _load_json(os.path.join(inputs, "sources.json")).get("sources", []):
+    listed = _load_json(os.path.join(inputs, "sources.json"))
+    if not isinstance(listed, dict) or not isinstance(listed.get("sources", []), list):
+        raise BuildError("sources.json: expected a JSON object with a 'sources' list")
+    for src in listed.get("sources", []):
         folder = src.get("folder") if isinstance(src, dict) else None
         if not isinstance(folder, str) or not folder:
             raise BuildError("sources.json: every source needs a non-empty 'folder'")
@@ -365,6 +368,8 @@ def validate(doc):
         ident = entry.get("id")
         if isinstance(ident, str) and ident:
             label = f"shaders[{i}] ({ident})"
+            if not re.match(r"^.+/.+$", ident):
+                errors.append(f"{label}: 'id' must be a path with a folder, such as pack/Name.glsl")
             if ident in seen:
                 errors.append(f"{label}: duplicate id")
             seen.add(ident)
@@ -450,6 +455,9 @@ def validate(doc):
             if not isinstance(cost, dict):
                 errors.append(f"{label}: 'cost' must be null or a JSON object")
             else:
+                for key in ("class", "down_us", "up_us"):           # schema.json: all three required (may be null)
+                    if key not in cost:
+                        errors.append(f"{label}: cost is missing {key!r}")
                 cls = cost.get("class")
                 if cls is not None and cls not in COST_CLASSES:
                     errors.append(f"{label}: cost.class {cls!r} is not one of {', '.join(COST_CLASSES)} or null")

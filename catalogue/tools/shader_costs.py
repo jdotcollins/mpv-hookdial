@@ -87,7 +87,7 @@ def read_tsv(path):
                 row[field] = float(row[field])
             except ValueError:
                 raise ValueError("%s:%d: %s is not a number: %r" % (path, lineno, field, row[field])) from None
-        if row["passes"] != int(row["passes"]):
+        if row["passes"] in (float("inf"), float("-inf")) or row["passes"] != int(row["passes"]):
             raise ValueError("%s:%d: passes is not an integer: %r" % (path, lineno, row["passes"]))
         row["passes"] = int(row["passes"])
         if row["file"] in seen:
