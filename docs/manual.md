@@ -67,6 +67,9 @@ Each shader in `glsl-shaders` gets a row with its name, followed by its values:
 - Problems are shown in the warning colour on the shader's row and under it:
   `cannot read <file>`, a parse or compile error with the line in your file, "needs
   vo=gpu-next", or "ambiguous" when two loaded shaders have the same file name.
+- While the menu is open, hookdial's short messages (a preset saved, hot reload switched
+  off) appear for a few seconds at the bottom of the panel, beside "hot reload on" when it
+  is. With the menu closed they are ordinary OSD messages.
 
 Step sizes: a value with both bounds steps by 1/100 of its range; one with a missing bound
 by a tenth of its default's magnitude; integers by 1 (Shift: a tenth of the range); choices

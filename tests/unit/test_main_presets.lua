@@ -79,7 +79,8 @@ local function make_mp(o)
         return nil
     end
     function mp.create_osd_overlay(fmt)
-        return { format = fmt, data = "", res_x = 0, res_y = 0, update = ignore, remove = ignore }
+        mp.overlay = { format = fmt, data = "", res_x = 0, res_y = 0, update = ignore, remove = ignore }
+        return mp.overlay
     end
     function mp.osd_message(s)
         mp.osd[#mp.osd + 1] = s
@@ -218,5 +219,27 @@ return function(t)
         input.selects[1].submit(1)
         t.eq(mp.osd[#mp.osd], "hookdial: deleted preset warm")
         t.eq(stored().presets["param_enum_int"], nil)
+    end)
+
+    -- mpv's OSD message and the menu are both at the top left: with the menu open, a message
+    -- goes in the menu's footer instead of being drawn over its title.
+    t.test("a message while the menu is open goes in its footer, not over the panel", function()
+        seed(WARM)
+        local mp = second_selected({ "params_mixed", "param_enum_int" })
+        local shown = #mp.osd
+        mp.messages["watch"]("off")
+        t.eq(#mp.osd, shown, "no OSD message while the menu is open")
+        t.ok(mp.overlay.data:find("hot reload off", 1, true), "the footer says it")
+    end)
+
+    t.test("a menu reopening after a console takes over the console's message", function()
+        seed(WARM)
+        local mp, input = second_selected({ "params_mixed", "param_enum_int" })
+        mp.forced["hookdial-preset-delete"].fn()
+        input.selects[1].submit(1)
+        t.eq(mp.osd[#mp.osd], "hookdial: deleted preset warm", "said while the menu is closed")
+        input.selects[1].closed()
+        t.eq(mp.osd[#mp.osd], "", "the OSD line is cleared once the menu is back")
+        t.ok(mp.overlay.data:find("deleted preset warm", 1, true), "the footer says it instead")
     end)
 end
