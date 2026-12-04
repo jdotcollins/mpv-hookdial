@@ -122,6 +122,12 @@ def test_read_tsv_duplicate_file():
         expect_value_error(lambda: S.read_tsv(path))
 
 
+def test_read_tsv_infinite_passes():
+    with tempfile.TemporaryDirectory() as d:
+        path = write_tsv(d, "inf.tsv", HEADER + "a.glsl\tok\tinf\t1.0\t1.0\t1.0\t\n")
+        expect_value_error(lambda: S.read_tsv(path))      # a malformed TSV: exit 2, not a traceback
+
+
 def test_read_tsv_unknown_status():
     with tempfile.TemporaryDirectory() as d:
         path = write_tsv(d, "st.tsv", HEADER + "a.glsl\tweird\t1\t1.0\t1.0\t1.0\t\n")

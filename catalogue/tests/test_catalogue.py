@@ -243,6 +243,17 @@ def test_validate_catches_bad_category():
         assert any(e.startswith("shaders[0] (Anime4K/Restore.glsl): category 'foo'") for e in K.validate(doc))
 
 
+def test_validate_follows_the_schema_for_id_and_cost():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, _ = run_build(d)
+        doc = load(out)
+        doc["shaders"][0]["id"] = "Restore.glsl"                    # schema: ^.+/.+$
+        doc["shaders"][0]["cost"] = {"class": "light"}               # schema: class, down_us, up_us required
+        errors = K.validate(doc)
+        assert any("'id' must be a path with a folder" in e for e in errors), errors
+        assert any("cost is missing 'down_us'" in e for e in errors) and any("'up_us'" in e for e in errors), errors
+
+
 def test_validate_catches_bad_sha256():
     with tempfile.TemporaryDirectory() as d:
         _, out, _ = run_build(d)
