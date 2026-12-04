@@ -37,6 +37,17 @@ jobs:
         shell: pwsh
         run: tests/run.ps1 -Mpv $env:MPV
 
+  unit-macos:
+    name: unit tests (macOS, Homebrew mpv)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mpv
+        run: brew install mpv
+      - run: mpv --version | head -n 1
+      - name: Unit tests
+        run: MPV=mpv tests/run.sh
+
   integration-linux:
     # The GPU integration suite on Mesa's software renderers: Vulkan (lavapipe) for vo=gpu-next,
     # OpenGL (llvmpipe) for vo=gpu, under Xvfb. Arch for a current mpv (Ubuntu 24.04 has 0.37;

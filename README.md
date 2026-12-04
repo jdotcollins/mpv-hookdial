@@ -4,7 +4,7 @@ An mpv script that turns the tunable values in your shaders into on-screen slide
 reloads a shader the moment you save it.
 
 **Status: v0.1.4.** Tested on Windows with mpv 0.42 and a GPU, and on Linux in CI (current
-mpv on Mesa's software renderers); macOS should work but is untested. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
+mpv on Mesa's software renderers); on macOS the unit tests run in CI, but it has not been tried on a real Mac. [Issues](https://github.com/jdotcollins/mpv-hookdial/issues) are welcome.
 
 **Install:** download `hookdial-<version>.zip` from
 [Releases](https://github.com/jdotcollins/mpv-hookdial/releases) and unzip it into mpv's
