@@ -35,6 +35,21 @@ hookdial has loaded a tuned copy of it, after a `#define` change or a hot reload
 
 The design and every module interface are in [docs/spec.md](docs/spec.md).
 
+## Shaders
+
+hookdial also ships two shaders of its own, in [`shaders/`](shaders/) (MIT). Copy them into
+your shaders folder (`~~/shaders`, e.g. `%APPDATA%\mpv\shaders` on Windows) and add them from
+the menu (**a**). Each has a `SPLIT` slider: set it to 1 to see the original on the left half.
+
+- **auto-balance.glsl**: automatic levels, and white balance for obvious colour casts. It
+  measures each frame, eases its correction over time so it does not flicker, and snaps on a
+  scene cut. A single frame cannot tell a warm scene from a warm cast, so ordinary scene colour
+  is left alone (`WB_DEADZONE`); the levels are the dependable part. Needs `vo=gpu-next`.
+- **clarity.glsl**: local contrast. Brings out texture by boosting each pixel's difference from
+  its neighbourhood, on brightness only, sparing shadows and highlights and backing off at
+  strong edges so no halos form. Looks the same at any resolution or window size. Works on
+  `vo=gpu` and `vo=gpu-next`.
+
 ## Development
 
 Tests run inside mpv itself, so you only need mpv (0.39 or newer):
